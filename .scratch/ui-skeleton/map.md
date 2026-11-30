@@ -28,6 +28,8 @@ A working end-to-end UI skeleton on `main`: from the Home screen the user picks 
 
 <!-- the index: one line per closed ticket, enough to judge relevance, then zoom the link for the detail the ticket holds -->
 
+- [Add Ikonli and commonmark-java dependencies](issues/01-add-ui-dependencies.md): Ikonli 12.4.0 (javafx + Material 2 pack) and commonmark 0.33.0 are on the `ui` classpath
+
 ## Not yet specified
 
 - The final card format. It will change with later features (AI among them); the provisional parser is then replaced behind its port.
