@@ -1,0 +1,44 @@
+# UI skeleton
+
+## Destination
+
+A working end-to-end UI skeleton on `main`: from the Home screen the user picks a Library folder, selects Categories and Decks in a tree, chooses Review or Quiz mode, goes through a Round card by card (question first, answer on the next press), and lands on a Round summary. Resume reopens the last Session from disk, rescanned. PL/EN switch live, every action has a keyboard shortcut. Cards are read with a provisional card format that later work replaces.
+
+## Notes
+
+- **Execution override.** This map carries implementation, not only decisions. `Status: ready-for-human` tickets are HITL and are worked with the human through `/wayfinder`. `Status: ready-for-agent` tickets are implementation tickets for `/afk`. Each ticket body is its spec. HITL tickets unblock the build.
+- **Product language.** Library (the folder the user picks), Category (a folder inside it, any depth), Deck (one `.md` file holding Cards), Card (one question and its answer), Session (a Library, the selected Decks, the mode and its options; what Resume reopens), Round (one pass through a set of Cards; "Again" and "New quiz" start a new Round in the same Session), Review mode, Quiz mode. Each term goes into `GLOSSARY.md` in the commit that first uses it. UI words: PL "kategoria", "zestaw", "Powtórka", "Quiz"; EN "category", "deck", "Review", "Quiz". App display name: "Fiszki" / "Flashcards" (working name, through i18n).
+- **Visual design.** Follow the design tokens in the answer of [Look and feel of the shell, home and session setup screens](issues/02-look-and-feel-prototype.md). Modern, large buttons, a muted palette with one strong accent, and it must not look like a file explorer.
+- **i18n.** Every user-visible string comes from the PL and EN resource bundles; no literal UI text in code. Switching language rebinds the open screen live, without a restart.
+- **Keyboard.** Every screen declares its shortcuts; buttons that have one show it as a key badge. Menu choices use digits, not letters, since letters change with the language. Plain keys (digits, Space) do not fire while a text field has focus. The table:
+
+  | Where | Keys |
+  |---|---|
+  | Global | `F1` or `?` shortcut overlay, `Ctrl+L` toggle language, `Ctrl+Q` quit |
+  | Home | `1` New session, `2` Resume session, `3` Exit; `Esc` does nothing |
+  | Session setup | arrows move in the tree, `Space` toggles a node, `Ctrl+A` select all, `Ctrl+Shift+A` deselect all, `Tab` between panels, `1` Review, `2` Quiz, `Enter` or `Ctrl+Enter` Start, `Ctrl+O` change folder, `F5` rescan, `Esc` back to Home |
+  | Round | `Space`, `Enter` or `→` reveal the answer, then next card; `←` previous card (shown revealed); `Esc` end the Round after a confirmation (`Enter` yes, `Esc` cancel) |
+  | Round summary | `1`, `Enter` or `R` Again / New quiz, `2` Change materials, `3` or `Esc` Main menu |
+
+- **Testing.** AFK sessions cannot see the UI: ViewModel tests cover what a user sees; headless TestFX only where the View wiring itself is the risk. Fixtures are small synthetic `.md` files under `src/test/resources`. The human's samples in `temp/` are gitignored and stay local.
+- **State, not configuration.** `state.properties` in the per-user app data directory holds state; ADR 0001 and `Config-Key:` do not apply to it.
+- **Dependencies.** The root `pom.xml` is guarded, so a new dependency is added only in a HITL ticket.
+
+## Decisions so far
+
+<!-- the index: one line per closed ticket, enough to judge relevance, then zoom the link for the detail the ticket holds -->
+
+## Not yet specified
+
+- The final card format. It will change with later features (AI among them); the provisional parser is then replaced behind its port.
+- A "How to prepare your files" screen for an empty Library. It describes the card format, so it waits for the final one.
+- Watching the Library while the app is open, beyond the rescan on entry and `F5`.
+- More than one remembered Session (a recent Libraries list on Home).
+- Resuming in the middle of a Round.
+
+## Out of scope
+
+- A Settings screen (dark theme, default quiz size) and an About dialog.
+- Recording answers or scores, spaced repetition, any AI feature.
+- Renaming the `projectf` packages and Maven coordinates, rewriting the README.
+- Packaging and installers.
