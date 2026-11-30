@@ -1,0 +1,22 @@
+# Build output
+target/
+
+# Packaged artifacts (Maven Wrapper uses the script-only distribution, no jar)
+*.jar
+*.war
+hs_err_pid*
+replay_pid*
+
+# IDE: Maven owns the project model, Spotless owns formatting
+.idea/
+*.iml
+out/
+
+# Claude Code: machine-local state (shared config in .claude/ stays tracked)
+.claude/worktrees/
+.claude/settings.local.json
+CLAUDE.local.md
+
+# OS
+.DS_Store
+Thumbs.db
