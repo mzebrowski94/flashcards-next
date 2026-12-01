@@ -17,6 +17,8 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableStringValue;
 import javafx.beans.value.ObservableValue;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableMap;
 
 public final class ShellViewModel {
 
@@ -30,7 +32,11 @@ public final class ShellViewModel {
   private final Runnable quit;
   private final Shortcut overlayShortcut;
   private final List<Shortcut> globalShortcuts;
-  private final Map<Screen, List<Shortcut>> screenShortcuts = new EnumMap<>(Screen.class);
+  private final ObservableMap<Screen, List<Shortcut>> screenShortcuts =
+      FXCollections.observableMap(new EnumMap<>(Screen.class));
+  private final ObservableMap<Screen, String> titleKeys =
+      FXCollections.observableMap(new EnumMap<>(Screen.class));
+  private final Map<Screen, Runnable> backActions = new EnumMap<>(Screen.class);
 
   public ShellViewModel(Locale systemLocale, SystemColourScheme systemColourScheme, Runnable quit) {
     language.set(Language.of(systemLocale));
@@ -68,7 +74,10 @@ public final class ShellViewModel {
 
   public ObservableStringValue screenTitle() {
     return Bindings.createStringBinding(
-        () -> bundle().getString(screen.get().titleKey()), language, screen);
+        () -> bundle().getString(titleKeys.getOrDefault(screen.get(), screen.get().titleKey())),
+        language,
+        screen,
+        titleKeys);
   }
 
   public ObservableStringValue backText() {
@@ -128,7 +137,19 @@ public final class ShellViewModel {
   }
 
   public void back() {
+    backActions.getOrDefault(screen.get(), this::previous).run();
+  }
+
+  void previous() {
     screen.set(history.isEmpty() ? Screen.HOME : history.pop());
+  }
+
+  void declareBack(Screen declaring, Runnable action) {
+    backActions.put(declaring, action);
+  }
+
+  void declareTitle(Screen titled, String titleKey) {
+    titleKeys.put(titled, titleKey);
   }
 
   public ObservableBooleanValue overlayVisible() {
@@ -147,7 +168,8 @@ public final class ShellViewModel {
                     new ShortcutHint(shortcut.keys(), bundle().getString(shortcut.labelKey())))
                 .toList(),
         language,
-        screen);
+        screen,
+        screenShortcuts);
   }
 
   public void openOverlay() {

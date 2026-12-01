@@ -158,8 +158,8 @@ final class SessionSetupViewModelTest {
 
     shell.press("Enter", false);
 
-    assertThat(shell.screenTitle().get()).isEqualTo("Round");
-    assertThat(round.questions().getValue())
+    assertThat(shell.screenTitle().get()).isEqualTo("Review");
+    assertThat(roundQuestions())
         .extracting(Function.identity())
         .containsExactlyElementsOf(TREE_ORDER);
   }
@@ -172,7 +172,7 @@ final class SessionSetupViewModelTest {
 
     shell.press("Ctrl+Enter", false);
 
-    assertThat(round.questions().getValue())
+    assertThat(roundQuestions())
         .extracting(Function.identity())
         .containsExactlyInAnyOrderElementsOf(TREE_ORDER)
         .isNotEqualTo(TREE_ORDER);
@@ -188,7 +188,7 @@ final class SessionSetupViewModelTest {
     shell.press("Enter", false);
 
     assertThat(setup.quizChosen().get()).isTrue();
-    assertThat(round.questions().getValue())
+    assertThat(roundQuestions())
         .extracting(Function.identity())
         .hasSize(3)
         .doesNotHaveDuplicates()
@@ -294,6 +294,16 @@ final class SessionSetupViewModelTest {
     Category jvm = new Category("JVM", List.of(), List.of(MEMORY));
     return new Library(
         ROOT, List.of(new Category("Java", List.of(jvm), javaDecks)), rootDecks, List.of());
+  }
+
+  private List<String> roundQuestions() {
+    List<String> questions = new ArrayList<>();
+    while (shell.screenProperty().get() == Screen.ROUND) {
+      questions.add(round.question().get());
+      shell.press("Space", false);
+      shell.press("Space", false);
+    }
+    return questions;
   }
 
   private static Deck deck(Path file, String... questions) {

@@ -31,6 +31,9 @@ _Avoid_: study mode, learn mode.
 **Quiz mode**: the mode whose Round shows a chosen number of distinct Cards drawn at random from the selected Decks.
 _Avoid_: test, exam, sample.
 
+**Round summary**: the screen a Round lands on after the answer of its last Card.
+_Avoid_: results, score screen, end screen.
+
 **Shortcut**: a key combination that runs an action, either global or declared by the current screen.
 _Avoid_: hotkey, accelerator, key binding.
 

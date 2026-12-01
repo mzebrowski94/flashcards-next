@@ -3,7 +3,8 @@ package dev.projectf.viewmodel.shell;
 public enum Screen {
   HOME("screen.home.title"),
   SESSION_SETUP("screen.sessionSetup.title"),
-  ROUND("screen.round.title");
+  ROUND("screen.round.title"),
+  ROUND_SUMMARY("screen.roundSummary.title");
 
   private final String titleKey;
 
