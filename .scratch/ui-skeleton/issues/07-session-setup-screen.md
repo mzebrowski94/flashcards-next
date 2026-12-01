@@ -8,8 +8,8 @@ Blocked by: 05, 06
 
 Build the screen where the user picks materials and a mode, per the prototype.
 
-- **Header**: the Library path, "Change folder" (`Ctrl+O`, the chooser from ticket 05) and "Refresh" (`F5`).
-- **Tree** (left and centre, about two thirds of the width): Categories and Decks with tri-state checkboxes and the card count of each node. Checking a Category checks everything below it; a partly checked Category shows the indeterminate state. A new Library starts with nothing selected. Below the tree: "Select all" (`Ctrl+A`), "Deselect all" (`Ctrl+Shift+A`) and the summary "57 cards selected from 6 decks".
+- **Header**: the Library path (with its caption), "Change folder" (`Ctrl+O`, the chooser from ticket 05) and "Refresh" (`F5`).
+- **Tree** (left and centre, about two thirds of the width): Categories and Decks with tri-state checkboxes and the card count of each node. Checking a Category checks everything below it; a partly checked Category shows the indeterminate state. A new Library starts with nothing selected. Above the tree, in its header: "Select all" (`Ctrl+A`) and "Deselect all" (`Ctrl+Shift+A`). The summary ("Wybrano 6 zestawów · 57 kart" / "6 decks selected · 57 cards", with Polish plural forms) sits in the mode panel above Start.
 - **Mode panel** (right): two large selectable cards. Review (`1`, selected by default) with a description and a "Shuffle" toggle. Quiz (`2`) with a description, presets 10 / 20 / 50 / All and a number field clamped to 1 and the number of selected Cards.
 - **Start** (`Enter`, `Ctrl+Enter`, accent): enabled once at least one Card is selected; when disabled it says why. It starts a Round: Review takes every selected Card in tree order, shuffled when the toggle is on; Quiz draws N distinct random Cards. The random source is injected, so tests are deterministic. The Round screen is a placeholder until ticket 08.
 - **Scan**: on entering the screen and on `F5`, off the UI thread through the `UiThread` port, with a loading indicator. A rescan keeps the selection of Decks still present (by path relative to the Library) and drops the rest.

@@ -8,8 +8,8 @@ Blocked by: 07
 
 Build the screen where the user goes through a Round's Cards.
 
-- **Top area**: the current Card's breadcrumb "Category › Deck", its position "12 / 48" and a thin progress bar.
-- **Card**: the question large and centred. `Space`, `Enter` or `→` reveals the answer below a divider, the question staying visible; with the answer shown, the same keys go to the next Card. `←` goes to the previous Card, shown with its answer revealed; on the first Card it does nothing. Mouse buttons "Show answer" / "Next" and "Previous" do the same. No flip animation.
+- **Top area**: the position "Karta 12 z 48" / "Card 12 of 48", the current Card's breadcrumb "Category › Deck" as a pill at the right, and a thin progress bar below.
+- **Card** (prototype layout "B Wide cards"): the question on its own card; the answer on a second card below it with an accent edge, which before the reveal holds a `Space` hint. `Space`, `Enter` or `→` reveals the answer, the question staying visible; with the answer shown, the same keys go to the next Card. `←` goes to the previous Card, shown with its answer revealed; on the first Card it does nothing. Mouse buttons "Show answer" / "Next" and "Previous" do the same. No flip animation. A hint row at the bottom shows the keys with badges.
 - The answer is plain wrapped text for now (Markdown in ticket 11); long content scrolls.
 - `Esc` or the back button asks for confirmation (`Enter` ends the Round, `Esc` cancels); ending returns to Session setup with the selection kept.
 - Past the last Card's answer, the next press shows the Round summary (a placeholder until ticket 09).
