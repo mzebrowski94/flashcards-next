@@ -1,23 +1,31 @@
 package dev.projectf.ui;
 
 import static dev.projectf.viewmodel.shell.Screen.HOME;
+import static dev.projectf.viewmodel.shell.Screen.ROUND;
 import static dev.projectf.viewmodel.shell.Screen.SESSION_SETUP;
 
 import atlantafx.base.theme.NordDark;
 import atlantafx.base.theme.NordLight;
+import dev.projectf.core.library.CardFormat;
+import dev.projectf.core.library.LibraryScanner;
 import dev.projectf.ui.fx.FxLibraryChooser;
 import dev.projectf.ui.fx.FxSystemColourScheme;
+import dev.projectf.ui.fx.FxUiThread;
 import dev.projectf.ui.shell.HomeView;
+import dev.projectf.ui.shell.RoundView;
 import dev.projectf.ui.shell.SessionSetupView;
 import dev.projectf.ui.shell.ShellView;
 import dev.projectf.viewmodel.shell.ColourMode;
 import dev.projectf.viewmodel.shell.HomeViewModel;
+import dev.projectf.viewmodel.shell.RoundViewModel;
 import dev.projectf.viewmodel.shell.SessionSetupViewModel;
 import dev.projectf.viewmodel.shell.ShellViewModel;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Random;
+import java.util.concurrent.Executors;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
@@ -43,14 +51,22 @@ public final class App extends Application {
   public void start(Stage stage) {
     ShellViewModel viewModel =
         new ShellViewModel(Locale.getDefault(), new FxSystemColourScheme(), Platform::exit);
-    SessionSetupViewModel sessionSetup = new SessionSetupViewModel(viewModel);
+    FxLibraryChooser chooser = new FxLibraryChooser(stage);
+    RoundViewModel round = new RoundViewModel(viewModel);
+    SessionSetupViewModel sessionSetup =
+        new SessionSetupViewModel(
+            viewModel,
+            LibraryScanner.fileTree(CardFormat.provisional(), Locale.getDefault()),
+            chooser,
+            new FxUiThread(),
+            Executors.newVirtualThreadPerTaskExecutor(),
+            new Random(),
+            round);
     HomeViewModel home =
         new HomeViewModel(
-            viewModel,
-            sessionSetup,
-            new FxLibraryChooser(stage),
-            Path.of(System.getProperty("user.home")));
+            viewModel, sessionSetup, chooser, Path.of(System.getProperty("user.home")));
     viewModel.declareShortcuts(HOME, home.shortcuts());
+    viewModel.declareShortcuts(SESSION_SETUP, sessionSetup.shortcuts());
     Parent root =
         new ShellView(
                 viewModel,
@@ -58,7 +74,9 @@ public final class App extends Application {
                     HOME,
                     new HomeView(home).root(),
                     SESSION_SETUP,
-                    new SessionSetupView(sessionSetup).root()))
+                    new SessionSetupView(sessionSetup).root(),
+                    ROUND,
+                    new RoundView(round).root()))
             .root();
     Rectangle2D screen = Screen.getPrimary().getVisualBounds();
     Scene scene =

@@ -3,11 +3,13 @@ package dev.projectf.viewmodel.shell;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import dev.projectf.core.library.Library;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -20,7 +22,15 @@ final class HomeViewModelTest {
   private final AtomicInteger quits = new AtomicInteger();
   private final ShellViewModel shell =
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, quits::incrementAndGet);
-  private final SessionSetupViewModel sessionSetup = new SessionSetupViewModel(shell);
+  private final SessionSetupViewModel sessionSetup =
+      new SessionSetupViewModel(
+          shell,
+          root -> new Library(root, List.of(), List.of(), List.of()),
+          (title, startFolder) -> Optional.empty(),
+          Runnable::run,
+          Runnable::run,
+          new Random(1),
+          new RoundViewModel(shell));
 
   @Test
   void cancellingTheChooserStaysOnHome() {

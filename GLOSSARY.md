@@ -22,6 +22,15 @@ _Avoid_: parser, syntax.
 **Session**: a Library, the Decks selected in it and the chosen mode with its options; what Resume reopens.
 _Avoid_: run, study session, workspace.
 
+**Round**: one pass through a set of Cards taken from a Session's selected Decks, in the order they are shown.
+_Avoid_: game, pass, run.
+
+**Review mode**: the mode whose Round shows every selected Card, in tree order or shuffled.
+_Avoid_: study mode, learn mode.
+
+**Quiz mode**: the mode whose Round shows a chosen number of distinct Cards drawn at random from the selected Decks.
+_Avoid_: test, exam, sample.
+
 **Shortcut**: a key combination that runs an action, either global or declared by the current screen.
 _Avoid_: hotkey, accelerator, key binding.
 

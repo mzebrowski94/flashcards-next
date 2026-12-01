@@ -17,3 +17,4 @@ Rows come from failures actually hit. `Last hit` is `YYYY-MM`. Rows older than s
 | Symptom | Cause | Action | Last hit |
 |---|---|---|---|
 | `./mvnw` on Linux: "Failed to validate Maven distribution SHA-256, your Maven distribution might be compromised" | `unzip` is not installed, so `mvnw` downloads the `.tar.gz` and checks it against the `.zip` checksum in `.mvn/wrapper/maven-wrapper.properties` (MWRAPPER-97). | Install `unzip` and run again. Do not change `distributionSha256Sum`. | 2026-11 |
+| A scripted text replacement (`sed`, Python `str.replace`) on a file that `verify.sh` already ran over changes nothing, and the same compile error comes back | `verify.sh` formats first (Spotless), so the file no longer holds the text as it was written, and the replacement matched nothing | Read the lines again before replacing, or edit with the Edit tool, which fails when the text is missing. | 2026-12 |

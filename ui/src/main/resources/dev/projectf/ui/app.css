@@ -136,3 +136,91 @@
 .button.menu-row:focused { -fx-background-color: -color-accent-subtle; }
 
 .menu-row .menu-label { -fx-font-size: 19px; -fx-font-weight: 600; }
+
+.ikonli-font-icon.icon-24 { -fx-icon-size: 24px; }
+.ikonli-font-icon.icon-on-accent { -fx-icon-color: -app-fg-on-accent; }
+
+.caption { -fx-font-size: 12px; -fx-text-fill: -color-fg-muted; }
+
+.notice {
+  -fx-background-color: -color-bg-subtle;
+  -fx-background-radius: 10;
+  -fx-border-color: -color-danger-emphasis;
+  -fx-border-radius: 10;
+  -fx-padding: 8 12;
+}
+
+.notice-title { -fx-font-weight: bold; }
+
+.deck-tree, .deck-tree:focused { -fx-background-color: transparent; -fx-border-color: transparent; }
+
+.deck-tree .tree-row {
+  -fx-background-color: transparent;
+  -fx-background-radius: 10;
+  -fx-padding: 7 10;
+}
+
+.deck-tree .tree-row:selected { -fx-background-color: -color-accent-subtle; }
+.deck-tree .tree-row:selected .label { -fx-text-fill: -color-fg-default; }
+.deck-tree .tree-row .tree-name { -fx-font-size: 15px; }
+.deck-tree .tree-row:category .tree-name { -fx-font-size: 16px; -fx-font-weight: bold; }
+
+.count-pill {
+  -fx-background-color: -color-bg-subtle;
+  -fx-background-radius: 999;
+  -fx-border-color: -color-border-default;
+  -fx-border-radius: 999;
+  -fx-padding: 1 8;
+  -fx-font-size: 12px;
+  -fx-text-fill: -color-fg-muted;
+}
+
+.mode-card {
+  -fx-background-color: -color-bg-default;
+  -fx-background-radius: 14;
+  -fx-border-color: -color-border-default;
+  -fx-border-width: 2;
+  -fx-border-radius: 14;
+  -fx-padding: 14;
+  -fx-cursor: hand;
+}
+
+.button.mode-header,
+.button.mode-header:hover,
+.button.mode-header:armed,
+.button.mode-header:focused {
+  -fx-background-color: transparent;
+  -fx-border-color: transparent;
+  -fx-padding: 0;
+  -fx-alignment: top-left;
+}
+
+.icon-tile {
+  -fx-background-color: -color-accent-subtle;
+  -fx-background-radius: 12;
+  -fx-min-width: 48;
+  -fx-min-height: 48;
+  -fx-max-width: 48;
+  -fx-max-height: 48;
+}
+
+.mode-title { -fx-font-size: 18px; -fx-font-weight: bold; }
+.mode-description { -fx-font-size: 15px; -fx-text-fill: -color-fg-muted; }
+
+.summary { -fx-font-size: 15px; -fx-text-fill: -color-fg-muted; }
+
+.button.start {
+  -fx-background-color: -color-accent-emphasis;
+  -fx-background-radius: 12;
+  -fx-border-color: transparent;
+  -fx-padding: 14 18;
+}
+
+.button.start:hover { -fx-background-color: -app-accent-hover; }
+.button.start .start-label { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -app-fg-on-accent; }
+
+.key-badge.on-accent {
+  -fx-background-color: rgba(255, 255, 255, 0.18);
+  -fx-border-color: rgba(255, 255, 255, 0.35);
+  -fx-text-fill: white;
+}

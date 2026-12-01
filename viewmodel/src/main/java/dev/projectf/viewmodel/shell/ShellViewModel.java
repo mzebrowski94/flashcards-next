@@ -1,5 +1,6 @@
 package dev.projectf.viewmodel.shell;
 
+import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.EnumMap;
@@ -204,5 +205,13 @@ public final class ShellViewModel {
 
   ObservableStringValue text(String key) {
     return Bindings.createStringBinding(() -> bundle().getString(key), language);
+  }
+
+  String format(String key, Object... arguments) {
+    return MessageFormat.format(bundle().getString(key), arguments);
+  }
+
+  String count(String key, int count) {
+    return format(key + "." + language.get().pluralForm(count), count);
   }
 }

@@ -16,6 +16,16 @@ public enum Language {
     return locale;
   }
 
+  String pluralForm(int count) {
+    if (count == 1) {
+      return "one";
+    }
+    int lastDigit = count % 10;
+    int lastTwoDigits = count % 100;
+    boolean few = lastDigit >= 2 && lastDigit <= 4 && (lastTwoDigits < 12 || lastTwoDigits > 14);
+    return this == POLISH && few ? "few" : "many";
+  }
+
   public static Language of(Locale systemLocale) {
     return systemLocale.getLanguage().equals(POLISH.locale.getLanguage()) ? POLISH : ENGLISH;
   }

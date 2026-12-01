@@ -1,24 +1,417 @@
 package dev.projectf.viewmodel.shell;
 
+import dev.projectf.core.library.Card;
+import dev.projectf.core.library.Library;
+import dev.projectf.core.library.LibraryScanner;
+import dev.projectf.core.round.Mode;
+import dev.projectf.core.round.Round;
+import dev.projectf.viewmodel.UiThread;
 import java.nio.file.Path;
-import javafx.beans.property.ReadOnlyStringWrapper;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.Executor;
+import java.util.random.RandomGenerator;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import javafx.beans.binding.Bindings;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.beans.property.ReadOnlyIntegerWrapper;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableStringValue;
+import javafx.beans.value.ObservableValue;
+import org.jspecify.annotations.Nullable;
 
 public final class SessionSetupViewModel {
 
-  private final ShellViewModel shell;
-  private final ReadOnlyStringWrapper libraryPath = new ReadOnlyStringWrapper("");
+  private static final String CHANGE_FOLDER_KEY = "Ctrl+O";
+  private static final String RESCAN_KEY = "F5";
+  private static final String SELECT_ALL_KEY = "Ctrl+A";
+  private static final String DESELECT_ALL_KEY = "Ctrl+Shift+A";
+  private static final String REVIEW_KEY = "1";
+  private static final String QUIZ_KEY = "2";
+  private static final String START_KEY = "Enter";
+  private static final List<Integer> QUIZ_PRESETS = List.of(10, 20, 50);
+  private static final String DEFAULT_QUIZ_COUNT = "20";
 
-  public SessionSetupViewModel(ShellViewModel shell) {
+  private final ShellViewModel shell;
+  private final LibraryScanner scanner;
+  private final LibraryChooser chooser;
+  private final UiThread uiThread;
+  private final Executor background;
+  private final RandomGenerator random;
+  private final RoundViewModel round;
+  private final ReadOnlyObjectWrapper<@Nullable Path> library = new ReadOnlyObjectWrapper<>();
+  private final ReadOnlyObjectWrapper<List<TreeRowViewModel>> tree =
+      new ReadOnlyObjectWrapper<>(List.of());
+  private final ReadOnlyObjectWrapper<List<String>> unreadable =
+      new ReadOnlyObjectWrapper<>(List.of());
+  private final ReadOnlyBooleanWrapper loading = new ReadOnlyBooleanWrapper();
+  private final ReadOnlyIntegerWrapper selectedDecks = new ReadOnlyIntegerWrapper();
+  private final ReadOnlyIntegerWrapper selectedCards = new ReadOnlyIntegerWrapper();
+  private final ReadOnlyObjectWrapper<Mode> mode = new ReadOnlyObjectWrapper<>(Mode.REVIEW);
+  private final BooleanProperty shuffle = new SimpleBooleanProperty();
+  private final StringProperty quizCount = new SimpleStringProperty(DEFAULT_QUIZ_COUNT);
+  private final ObservableStringValue startReason;
+  private long scans;
+
+  public SessionSetupViewModel(
+      ShellViewModel shell,
+      LibraryScanner scanner,
+      LibraryChooser chooser,
+      UiThread uiThread,
+      Executor background,
+      RandomGenerator random,
+      RoundViewModel round) {
     this.shell = shell;
+    this.scanner = scanner;
+    this.chooser = chooser;
+    this.uiThread = uiThread;
+    this.background = background;
+    this.random = random;
+    this.round = round;
+    startReason =
+        Bindings.createStringBinding(
+            () -> {
+              if (loading.get()) {
+                return shell.format("setup.loading");
+              }
+              if (selectedCards.get() == 0) {
+                return shell.format("setup.noSelection");
+              }
+              if (mode.get() == Mode.QUIZ && quizCount.get().isEmpty()) {
+                return shell.format("setup.noQuizCount");
+              }
+              return "";
+            },
+            shell.languageProperty(),
+            loading,
+            selectedCards,
+            mode,
+            quizCount);
   }
 
-  public void open(Path library) {
-    libraryPath.set(library.toString());
+  public List<Shortcut> shortcuts() {
+    return List.of(
+        new Shortcut(List.of(SELECT_ALL_KEY), "setup.selectAll", this::selectAll),
+        new Shortcut(List.of(DESELECT_ALL_KEY), "setup.deselectAll", this::deselectAll),
+        new Shortcut(List.of(REVIEW_KEY), "setup.review", this::chooseReview),
+        new Shortcut(List.of(QUIZ_KEY), "setup.quiz", this::chooseQuiz),
+        new Shortcut(List.of(START_KEY, "Ctrl+Enter"), "setup.start", this::start),
+        new Shortcut(List.of(CHANGE_FOLDER_KEY), "setup.changeFolder", this::changeFolder),
+        new Shortcut(List.of(RESCAN_KEY), "setup.rescan", this::rescan),
+        new Shortcut(List.of("Esc"), "shell.back", () -> shell.open(Screen.HOME)));
+  }
+
+  public void open(Path chosen) {
+    library.set(chosen);
+    tree.set(List.of());
+    selectionChanged();
     shell.open(Screen.SESSION_SETUP);
+    scan(Set.of());
+  }
+
+  public void changeFolder() {
+    Path current = library.get();
+    if (current != null) {
+      chooser
+          .choose(
+              shell.format("home.chooserTitle"),
+              Objects.requireNonNullElse(current.getParent(), current))
+          .ifPresent(this::open);
+    }
+  }
+
+  public void rescan() {
+    scan(
+        tree.get().stream()
+            .flatMap(TreeRowViewModel::selectedDecks)
+            .map(TreeRowViewModel::deckPath)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet()));
+  }
+
+  public void selectAll() {
+    select(true);
+  }
+
+  public void deselectAll() {
+    select(false);
+  }
+
+  public void chooseReview() {
+    mode.set(Mode.REVIEW);
+  }
+
+  public void chooseQuiz() {
+    mode.set(Mode.QUIZ);
+  }
+
+  public void chooseQuizCount(int count) {
+    quizCount.set(clampedQuizCount(count));
+  }
+
+  public void chooseAllCards() {
+    quizCount.set(clampedQuizCount(selectedCards.get()));
+  }
+
+  public String quizCountAfterTyping(String typed) {
+    if (typed.isEmpty()) {
+      return typed;
+    }
+    if (!typed.chars().allMatch(Character::isDigit) || typed.length() > 9) {
+      return quizCount.get();
+    }
+    return clampedQuizCount(Integer.parseInt(typed));
+  }
+
+  public void start() {
+    if (!startReason.get().isEmpty()) {
+      return;
+    }
+    List<Card> cards =
+        tree.get().stream()
+            .flatMap(TreeRowViewModel::selectedDecks)
+            .flatMap(deck -> deck.cards().stream())
+            .toList();
+    round.start(
+        mode.get() == Mode.REVIEW
+            ? Round.review(cards, shuffle.get(), random)
+            : Round.quiz(cards, Integer.parseInt(quizCount.get()), random));
   }
 
   public ObservableStringValue libraryPath() {
-    return libraryPath.getReadOnlyProperty();
+    return Bindings.createStringBinding(
+        () -> library.get() == null ? "" : String.valueOf(library.get()), library);
+  }
+
+  public ObservableValue<List<TreeRowViewModel>> tree() {
+    return tree.getReadOnlyProperty();
+  }
+
+  public ObservableBooleanValue loading() {
+    return loading.getReadOnlyProperty();
+  }
+
+  public ObservableBooleanValue empty() {
+    return Bindings.createBooleanBinding(
+        () -> !loading.get() && tree.get().isEmpty(), loading, tree);
+  }
+
+  public ObservableStringValue unreadableFiles() {
+    return Bindings.createStringBinding(() -> String.join("\n", unreadable.get()), unreadable);
+  }
+
+  public ObservableBooleanValue hasUnreadableFiles() {
+    return Bindings.createBooleanBinding(() -> !unreadable.get().isEmpty(), unreadable);
+  }
+
+  public ObservableStringValue summary() {
+    return Bindings.createStringBinding(
+        () ->
+            shell.format(
+                "setup.summary",
+                shell.count("count.deck", selectedDecks.get()),
+                shell.count("count.card", selectedCards.get())),
+        shell.languageProperty(),
+        selectedDecks,
+        selectedCards);
+  }
+
+  public ObservableBooleanValue reviewChosen() {
+    return mode.isEqualTo(Mode.REVIEW);
+  }
+
+  public ObservableBooleanValue quizChosen() {
+    return mode.isEqualTo(Mode.QUIZ);
+  }
+
+  public BooleanProperty shuffle() {
+    return shuffle;
+  }
+
+  public StringProperty quizCount() {
+    return quizCount;
+  }
+
+  public List<Integer> quizPresets() {
+    return QUIZ_PRESETS;
+  }
+
+  public ObservableBooleanValue quizCountChosen(int preset) {
+    return quizCount.isEqualTo(String.valueOf(preset));
+  }
+
+  public ObservableBooleanValue allCardsChosen() {
+    return Bindings.createBooleanBinding(
+        () -> quizCount.get().equals(String.valueOf(selectedCards.get())),
+        quizCount,
+        selectedCards);
+  }
+
+  public ObservableBooleanValue startDisabled() {
+    return Bindings.createBooleanBinding(() -> !startReason.get().isEmpty(), startReason);
+  }
+
+  public ObservableStringValue startReason() {
+    return startReason;
+  }
+
+  public ObservableStringValue libraryCaption() {
+    return shell.text("setup.library");
+  }
+
+  public ObservableStringValue changeFolderText() {
+    return shell.text("setup.changeFolder");
+  }
+
+  public ObservableStringValue rescanText() {
+    return shell.text("setup.rescan");
+  }
+
+  public ObservableStringValue treeTitle() {
+    return shell.text("setup.tree");
+  }
+
+  public ObservableStringValue selectAllText() {
+    return shell.text("setup.selectAll");
+  }
+
+  public ObservableStringValue deselectAllText() {
+    return shell.text("setup.deselectAll");
+  }
+
+  public ObservableStringValue emptyText() {
+    return shell.text("setup.empty");
+  }
+
+  public ObservableStringValue unreadableTitle() {
+    return shell.text("setup.unreadable");
+  }
+
+  public ObservableStringValue modeTitle() {
+    return shell.text("setup.mode");
+  }
+
+  public ObservableStringValue reviewText() {
+    return shell.text("setup.review");
+  }
+
+  public ObservableStringValue reviewDescription() {
+    return shell.text("setup.review.description");
+  }
+
+  public ObservableStringValue shuffleText() {
+    return shell.text("setup.shuffle");
+  }
+
+  public ObservableStringValue quizText() {
+    return shell.text("setup.quiz");
+  }
+
+  public ObservableStringValue quizDescription() {
+    return shell.text("setup.quiz.description");
+  }
+
+  public ObservableStringValue allCardsText() {
+    return shell.text("setup.allCards");
+  }
+
+  public ObservableStringValue orText() {
+    return shell.text("setup.or");
+  }
+
+  public ObservableStringValue startText() {
+    return shell.text("setup.start");
+  }
+
+  public String changeFolderKey() {
+    return CHANGE_FOLDER_KEY;
+  }
+
+  public String rescanKey() {
+    return RESCAN_KEY;
+  }
+
+  public String selectAllKey() {
+    return SELECT_ALL_KEY;
+  }
+
+  public String deselectAllKey() {
+    return DESELECT_ALL_KEY;
+  }
+
+  public String reviewKey() {
+    return REVIEW_KEY;
+  }
+
+  public String quizKey() {
+    return QUIZ_KEY;
+  }
+
+  public String startKey() {
+    return START_KEY;
+  }
+
+  private void scan(Set<Path> keep) {
+    Path root = library.get();
+    if (root == null) {
+      return;
+    }
+    long request = ++scans;
+    loading.set(true);
+    background.execute(() -> {
+      Library scanned = scanner.scan(root);
+      uiThread.execute(() -> {
+        if (request == scans) {
+          show(scanned, keep);
+        }
+      });
+    });
+  }
+
+  private void show(Library scanned, Set<Path> keep) {
+    Path root = scanned.root();
+    List<TreeRowViewModel> rows =
+        Stream.concat(
+                scanned.categories().stream()
+                    .map(category ->
+                        TreeRowViewModel.forCategory(
+                            category, root, shell, this::selectionChanged)),
+                scanned.decks().stream()
+                    .map(deck ->
+                        TreeRowViewModel.forDeck(deck, root, shell, this::selectionChanged)))
+            .toList();
+    rows.forEach(row -> row.restore(keep));
+    tree.set(rows);
+    unreadable.set(
+        scanned.unreadable().stream()
+            .map(file -> String.valueOf(root.relativize(file.path())))
+            .toList());
+    loading.set(false);
+    selectionChanged();
+  }
+
+  private void select(boolean selected) {
+    tree.get().forEach(row -> row.select(selected));
+    selectionChanged();
+  }
+
+  private void selectionChanged() {
+    tree.get().forEach(TreeRowViewModel::refresh);
+    List<TreeRowViewModel> decks =
+        tree.get().stream().flatMap(TreeRowViewModel::selectedDecks).toList();
+    selectedDecks.set(decks.size());
+    selectedCards.set(decks.stream().mapToInt(deck -> deck.cards().size()).sum());
+  }
+
+  private String clampedQuizCount(int count) {
+    int upper = selectedCards.get() == 0 ? count : selectedCards.get();
+    return String.valueOf(Math.max(1, Math.min(count, upper)));
   }
 }
