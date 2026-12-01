@@ -19,6 +19,9 @@ _Avoid_: flashcard, item, note.
 **Card format**: the rules that turn the text of a Deck file into Cards; the current one is provisional and is replaced behind its port.
 _Avoid_: parser, syntax.
 
+**Session**: a Library, the Decks selected in it and the chosen mode with its options; what Resume reopens.
+_Avoid_: run, study session, workspace.
+
 **Shortcut**: a key combination that runs an action, either global or declared by the current screen.
 _Avoid_: hotkey, accelerator, key binding.
 

@@ -33,6 +33,7 @@ A working end-to-end UI skeleton on `main`: from the Home screen the user picks 
 - [Library scan and provisional card parser](issues/06-library-scan-and-card-parser.md): `core` `LibraryScanner.fileTree(CardFormat.provisional(), locale).scan(root)` returns ordered Categories, Decks, Cards (each with Deck name and Category path) and the unreadable files
 - [App shell: window, top bar, screen navigation and PL/EN](issues/03-app-shell.md): `ShellViewModel` drives screens with back history, language (PL/EN bundles in `viewmodel`) and colour mode; `ShellView` top bar; tokens in `ui` `app.css` with `.root:dark`
 - [Keyboard shortcuts: per-screen bindings, key badges and help overlay](issues/04-keyboard-shortcuts.md): screens declare `Shortcut`s to `ShellViewModel.declareShortcuts`; `App` key filters call `press(keys, typing)`; `KeyBadge` in `ui.shell`; `F1`/`?` overlay
+- [Home screen](issues/05-home-screen.md): `HomeViewModel` with the `LibraryChooser` port opens `SessionSetupViewModel.open(library)`; Resume disabled with its reason; `ShellView` takes the screen Views from `App`
 
 ## Not yet specified
 

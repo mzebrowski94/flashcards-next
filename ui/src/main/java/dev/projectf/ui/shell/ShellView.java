@@ -38,12 +38,12 @@ public final class ShellView {
 
   private final StackPane root = new StackPane();
 
-  public ShellView(ShellViewModel viewModel) {
+  public ShellView(ShellViewModel viewModel, Map<Screen, Node> screenViews) {
     BorderPane frame = new BorderPane();
     frame.setTop(topBar(viewModel));
     Map<Screen, Node> screens = new EnumMap<>(Screen.class);
     for (Screen screen : Screen.values()) {
-      screens.put(screen, placeholder());
+      screens.put(screen, screenViews.getOrDefault(screen, placeholder()));
     }
     frame
         .centerProperty()

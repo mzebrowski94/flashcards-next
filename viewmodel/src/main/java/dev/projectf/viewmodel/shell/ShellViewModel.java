@@ -26,6 +26,7 @@ public final class ShellViewModel {
   private final ReadOnlyObjectWrapper<Screen> screen = new ReadOnlyObjectWrapper<>(Screen.HOME);
   private final Deque<Screen> history = new ArrayDeque<>();
   private final ReadOnlyBooleanWrapper overlayVisible = new ReadOnlyBooleanWrapper();
+  private final Runnable quit;
   private final Shortcut overlayShortcut;
   private final List<Shortcut> globalShortcuts;
   private final Map<Screen, List<Shortcut>> screenShortcuts = new EnumMap<>(Screen.class);
@@ -33,6 +34,7 @@ public final class ShellViewModel {
   public ShellViewModel(Locale systemLocale, SystemColourScheme systemColourScheme, Runnable quit) {
     language.set(Language.of(systemLocale));
     colourMode.set(systemColourScheme.colourMode());
+    this.quit = quit;
     overlayShortcut =
         new Shortcut(List.of("F1", "?"), "shell.help", () -> overlayVisible.set(true));
     globalShortcuts =
@@ -40,7 +42,7 @@ public final class ShellViewModel {
             overlayShortcut,
             new Shortcut(List.of("Ctrl+L"), "shortcut.toggleLanguage", this::toggleLanguage),
             new Shortcut(List.of("Ctrl+D"), "shortcut.toggleColourMode", this::toggleColourMode),
-            new Shortcut(List.of("Ctrl+Q"), "shortcut.quit", quit));
+            new Shortcut(List.of("Ctrl+Q"), "shortcut.quit", this::quit));
   }
 
   public ReadOnlyObjectProperty<Language> languageProperty() {
@@ -120,6 +122,10 @@ public final class ShellViewModel {
     screen.set(next);
   }
 
+  public void quit() {
+    quit.run();
+  }
+
   public void back() {
     screen.set(history.isEmpty() ? Screen.HOME : history.pop());
   }
@@ -196,7 +202,7 @@ public final class ShellViewModel {
         ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES));
   }
 
-  private ObservableStringValue text(String key) {
+  ObservableStringValue text(String key) {
     return Bindings.createStringBinding(() -> bundle().getString(key), language);
   }
 }

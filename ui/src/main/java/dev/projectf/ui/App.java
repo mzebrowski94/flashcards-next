@@ -1,12 +1,22 @@
 package dev.projectf.ui;
 
+import static dev.projectf.viewmodel.shell.Screen.HOME;
+import static dev.projectf.viewmodel.shell.Screen.SESSION_SETUP;
+
 import atlantafx.base.theme.NordDark;
 import atlantafx.base.theme.NordLight;
+import dev.projectf.ui.fx.FxLibraryChooser;
 import dev.projectf.ui.fx.FxSystemColourScheme;
+import dev.projectf.ui.shell.HomeView;
+import dev.projectf.ui.shell.SessionSetupView;
 import dev.projectf.ui.shell.ShellView;
 import dev.projectf.viewmodel.shell.ColourMode;
+import dev.projectf.viewmodel.shell.HomeViewModel;
+import dev.projectf.viewmodel.shell.SessionSetupViewModel;
 import dev.projectf.viewmodel.shell.ShellViewModel;
+import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -33,7 +43,23 @@ public final class App extends Application {
   public void start(Stage stage) {
     ShellViewModel viewModel =
         new ShellViewModel(Locale.getDefault(), new FxSystemColourScheme(), Platform::exit);
-    Parent root = new ShellView(viewModel).root();
+    SessionSetupViewModel sessionSetup = new SessionSetupViewModel(viewModel);
+    HomeViewModel home =
+        new HomeViewModel(
+            viewModel,
+            sessionSetup,
+            new FxLibraryChooser(stage),
+            Path.of(System.getProperty("user.home")));
+    viewModel.declareShortcuts(HOME, home.shortcuts());
+    Parent root =
+        new ShellView(
+                viewModel,
+                Map.of(
+                    HOME,
+                    new HomeView(home).root(),
+                    SESSION_SETUP,
+                    new SessionSetupView(sessionSetup).root()))
+            .root();
     Rectangle2D screen = Screen.getPrimary().getVisualBounds();
     Scene scene =
         new Scene(
