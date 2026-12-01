@@ -2,7 +2,8 @@ package dev.projectf.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import atlantafx.base.theme.PrimerLight;
+import atlantafx.base.theme.NordDark;
+import atlantafx.base.theme.NordLight;
 import javafx.application.Application;
 import javafx.scene.control.Label;
 import javafx.stage.Stage;
@@ -21,13 +22,42 @@ final class AppTest {
   }
 
   @Test
-  void showsTheMainViewWithTheAtlantaFxTheme(FxRobot robot) {
-    Label title = robot.lookup("#title").queryAs(Label.class);
+  void showsTheShellWithTheNordTheme(FxRobot robot) {
+    Label appName = robot.lookup("#app-name").queryAs(Label.class);
 
-    assertThat(title.isVisible()).isTrue();
-    assertThat(title.getScene().getWindow().isShowing()).isTrue();
-    assertThat(title.getText()).startsWith("Project-F ");
+    assertThat(appName.isVisible()).isTrue();
+    assertThat(appName.getScene().getWindow().isShowing()).isTrue();
+    assertThat(robot.lookup("#back").queryButton().isVisible()).isFalse();
     assertThat(Application.getUserAgentStylesheet())
-        .isEqualTo(new PrimerLight().getUserAgentStylesheet());
+        .isIn(new NordLight().getUserAgentStylesheet(), new NordDark().getUserAgentStylesheet());
+  }
+
+  @Test
+  void clickingAFlagSwitchesTheLanguageLive(FxRobot robot) {
+    Label appName = robot.lookup("#app-name").queryAs(Label.class);
+    Label title = robot.lookup("#screen-title").queryAs(Label.class);
+
+    robot.clickOn("#english");
+
+    assertThat(appName.getText()).isEqualTo("Flashcards");
+    assertThat(title.getText()).isEqualTo("Home");
+
+    robot.clickOn("#polish");
+
+    assertThat(appName.getText()).isEqualTo("Fiszki");
+    assertThat(title.getText()).isEqualTo("Menu główne");
+  }
+
+  @Test
+  void clickingTheMoonAndTheSunSwitchesTheColourModeLive(FxRobot robot) {
+    robot.clickOn("#dark-mode");
+
+    assertThat(Application.getUserAgentStylesheet())
+        .isEqualTo(new NordDark().getUserAgentStylesheet());
+
+    robot.clickOn("#light-mode");
+
+    assertThat(Application.getUserAgentStylesheet())
+        .isEqualTo(new NordLight().getUserAgentStylesheet());
   }
 }

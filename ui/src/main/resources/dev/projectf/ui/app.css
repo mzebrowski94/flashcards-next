@@ -1,0 +1,82 @@
+/* The design tokens of the look-and-feel decision (.scratch/ui-skeleton/issues/02), as AtlantaFX
+   looked-up colours and app variables. The root carries :dark in dark mode. */
+
+.root {
+  -color-bg-subtle: #eef1f5;
+  -color-bg-default: #fafafc;
+  -color-fg-default: #2E3440;
+  -color-fg-muted: rgba(76, 86, 106, 0.88);
+  -color-border-default: #c7ceda;
+  -color-accent-emphasis: #4f46e5;
+  -color-accent-fg: #4f46e5;
+  -color-accent-subtle: #eef2ff;
+  -color-accent-muted: #eef2ff;
+  -app-accent-hover: #4338ca;
+  -app-fg-on-accent: white;
+  -fx-font-family: "Segoe UI";
+  -fx-font-size: 15px;
+}
+
+.root:dark {
+  -color-bg-subtle: #3B4252;
+  -color-bg-default: #2E3440;
+  -color-fg-default: #ECEFF4;
+  -color-fg-muted: #979fae;
+  -color-border-default: rgb(94, 102, 117);
+  -color-accent-emphasis: #6366f1;
+  -color-accent-fg: #818cf8;
+  -color-accent-subtle: #3a3f66;
+  -color-accent-muted: #3a3f66;
+  -app-accent-hover: #818cf8;
+}
+
+.ikonli-font-icon.icon-18 { -fx-icon-size: 18px; }
+.ikonli-font-icon.icon-22 { -fx-icon-size: 22px; }
+
+.top-bar {
+  -fx-background-color: -color-bg-default;
+  -fx-border-color: transparent transparent -color-border-default transparent;
+  -fx-padding: 10 18;
+  -fx-min-height: 60;
+}
+
+.app-name { -fx-font-size: 17px; -fx-font-weight: bold; }
+
+.screen-title { -fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: -color-fg-muted; }
+
+.bar-divider {
+  -fx-min-width: 1;
+  -fx-pref-width: 1;
+  -fx-max-width: 1;
+  -fx-min-height: 22;
+  -fx-max-height: 22;
+  -fx-background-color: -color-border-default;
+}
+
+.toggle-button.choice-toggle,
+.toggle-button.choice-toggle:hover,
+.toggle-button.choice-toggle:armed,
+.toggle-button.choice-toggle:focused {
+  -fx-background-color: transparent;
+  -fx-background-insets: 0;
+  -fx-background-radius: 7;
+  -fx-border-color: transparent;
+  -fx-border-width: 2;
+  -fx-border-radius: 7;
+  -fx-padding: 3;
+  -fx-opacity: 0.5;
+  -fx-cursor: hand;
+}
+
+.toggle-button.choice-toggle:selected { -fx-border-color: -color-accent-emphasis; -fx-opacity: 1; }
+
+.toggle-button.mode-toggle,
+.toggle-button.mode-toggle:hover,
+.toggle-button.mode-toggle:armed,
+.toggle-button.mode-toggle:focused { -fx-padding: 4 6; }
+
+.toggle-button.mode-toggle:selected { -fx-background-color: -color-accent-subtle; }
+.toggle-button.mode-toggle .ikonli-font-icon { -fx-icon-color: -color-fg-default; }
+.toggle-button.mode-toggle:selected .ikonli-font-icon { -fx-icon-color: -color-accent-fg; }
+
+.content { -fx-background-color: -color-bg-subtle; }

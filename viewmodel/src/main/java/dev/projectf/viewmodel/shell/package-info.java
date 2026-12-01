@@ -1,4 +1,4 @@
 @NullMarked
-package dev.projectf.viewmodel.main;
+package dev.projectf.viewmodel.shell;
 
 import org.jspecify.annotations.NullMarked;

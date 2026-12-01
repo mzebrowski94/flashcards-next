@@ -31,6 +31,7 @@ A working end-to-end UI skeleton on `main`: from the Home screen the user picks 
 - [Add Ikonli and commonmark-java dependencies](issues/01-add-ui-dependencies.md): Ikonli 12.4.0 (javafx + Material 2 pack) and commonmark 0.33.0 are on the `ui` classpath
 - [Look and feel of the shell, home and session setup screens](issues/02-look-and-feel-prototype.md): Nord Light and Dark with an Indigo accent, Home as a split layout, Session setup as a tree, Round as wide cards; dark mode toggled in the top bar
 - [Library scan and provisional card parser](issues/06-library-scan-and-card-parser.md): `core` `LibraryScanner.fileTree(CardFormat.provisional(), locale).scan(root)` returns ordered Categories, Decks, Cards (each with Deck name and Category path) and the unreadable files
+- [App shell: window, top bar, screen navigation and PL/EN](issues/03-app-shell.md): `ShellViewModel` drives screens with back history, language (PL/EN bundles in `viewmodel`) and colour mode; `ShellView` top bar; tokens in `ui` `app.css` with `.root:dark`
 
 ## Not yet specified
 
