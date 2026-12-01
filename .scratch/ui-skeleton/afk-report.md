@@ -27,3 +27,11 @@
 | 09-round-summary | done | aa956e1 | 2.17 | 41 |  |
 | 10-state-persistence-and-resume | done | 2aca8ad | 2.50 | 49 |  |
 | 11-markdown-answers | done | 2e0a00f | 1.43 | 31 |  |
+
+## 2026-12-01 21:51
+
+| Ticket | Outcome | Commit | Cost (USD) | Turns | Note |
+|---|---|---|---|---|---|
+| 12-round-summary-follow-ups | done | 15fcd7c | 1.23 | 30 |  |
+| 13-round-finish-and-zoom | done | ccf730b | 2.23 | 43 |  |
+| 14-arrow-keys-between-choices | done | 7d44324 | 1.93 | 39 |  |
