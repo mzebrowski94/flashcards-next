@@ -18,3 +18,12 @@
 | 09-round-summary | skipped | - | - | - | blocked by 08 |
 | 10-state-persistence-and-resume | blocked | 9192bc0 | 0.00 | 1 | session ended: success |
 | 11-markdown-answers | skipped | - | - | - | blocked by 08 |
+
+## 2026-12-01 19:41
+
+| Ticket | Outcome | Commit | Cost (USD) | Turns | Note |
+|---|---|---|---|---|---|
+| 08-round-screen | done | bec0cf4 | 2.70 | 7 |  |
+| 09-round-summary | done | aa956e1 | 2.17 | 41 |  |
+| 10-state-persistence-and-resume | done | 2aca8ad | 2.50 | 49 |  |
+| 11-markdown-answers | done | 2e0a00f | 1.43 | 31 |  |
