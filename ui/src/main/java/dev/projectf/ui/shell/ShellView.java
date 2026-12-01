@@ -5,11 +5,14 @@ import dev.projectf.viewmodel.shell.ColourMode;
 import dev.projectf.viewmodel.shell.Language;
 import dev.projectf.viewmodel.shell.Screen;
 import dev.projectf.viewmodel.shell.ShellViewModel;
+import dev.projectf.viewmodel.shell.ShortcutHint;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableStringValue;
+import javafx.event.Event;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -18,10 +21,12 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.effect.ColorAdjust;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2OutlinedAL;
@@ -31,19 +36,22 @@ public final class ShellView {
 
   private static final double INACTIVE_FLAG_SATURATION = -0.8;
 
-  private final BorderPane root = new BorderPane();
+  private final StackPane root = new StackPane();
 
   public ShellView(ShellViewModel viewModel) {
-    root.setTop(topBar(viewModel));
+    BorderPane frame = new BorderPane();
+    frame.setTop(topBar(viewModel));
     Map<Screen, Node> screens = new EnumMap<>(Screen.class);
     for (Screen screen : Screen.values()) {
       screens.put(screen, placeholder());
     }
-    root.centerProperty()
+    frame
+        .centerProperty()
         .bind(
             Bindings.createObjectBinding(
                 () -> Objects.requireNonNull(screens.get(viewModel.screenProperty().get())),
                 viewModel.screenProperty()));
+    root.getChildren().addAll(frame, overlay(viewModel));
   }
 
   public Parent root() {
@@ -65,10 +73,17 @@ public final class ShellView {
     HBox left = new HBox(8, back, appName);
     left.setAlignment(Pos.CENTER_LEFT);
 
-    Button help = new Button(null, icon(Material2OutlinedAL.HELP_OUTLINE, "icon-22"));
+    HBox helpGraphic =
+        new HBox(
+            6,
+            icon(Material2OutlinedAL.HELP_OUTLINE, "icon-22"),
+            new KeyBadge(viewModel.overlayKey()));
+    helpGraphic.setAlignment(Pos.CENTER);
+    Button help = new Button(null, helpGraphic);
     help.setId("help");
-    help.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT);
+    help.getStyleClass().add(Styles.FLAT);
     help.setTooltip(tooltip(viewModel.helpText()));
+    help.setOnAction(event -> viewModel.openOverlay());
     HBox right =
         new HBox(
             10,
@@ -128,6 +143,36 @@ public final class ShellView {
     toggle.setId(polish ? "polish" : "english");
     toggle.getStyleClass().add("flag-toggle");
     return toggle;
+  }
+
+  private static Node overlay(ShellViewModel viewModel) {
+    Label heading = new Label();
+    heading.getStyleClass().add("overlay-title");
+    heading.textProperty().bind(viewModel.helpText());
+    BorderPane hints = new BorderPane();
+    hints.centerProperty().bind(viewModel.overlayHints().map(ShellView::hintGrid));
+    VBox panel = new VBox(14, heading, hints);
+    panel.getStyleClass().add("overlay-panel");
+    panel.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+    panel.setOnMouseClicked(Event::consume);
+    StackPane backdrop = new StackPane(panel);
+    backdrop.setId("shortcut-overlay");
+    backdrop.getStyleClass().add("overlay");
+    backdrop.visibleProperty().bind(viewModel.overlayVisible());
+    backdrop.setOnMouseClicked(event -> viewModel.closeOverlay());
+    return backdrop;
+  }
+
+  private static Node hintGrid(List<ShortcutHint> hints) {
+    GridPane grid = new GridPane(18, 10);
+    for (int row = 0; row < hints.size(); row++) {
+      ShortcutHint hint = hints.get(row);
+      HBox keys = new HBox(4);
+      keys.setAlignment(Pos.CENTER_LEFT);
+      hint.keys().forEach(key -> keys.getChildren().add(new KeyBadge(key)));
+      grid.addRow(row, keys, new Label(hint.label()));
+    }
+    return grid;
   }
 
   private static Node placeholder() {

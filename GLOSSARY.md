@@ -18,3 +18,9 @@ _Avoid_: flashcard, item, note.
 
 **Card format**: the rules that turn the text of a Deck file into Cards; the current one is provisional and is replaced behind its port.
 _Avoid_: parser, syntax.
+
+**Shortcut**: a key combination that runs an action, either global or declared by the current screen.
+_Avoid_: hotkey, accelerator, key binding.
+
+**Shortcut overlay**: the panel, opened with `F1` or `?`, that lists the global Shortcuts and the current screen's.
+_Avoid_: help dialog, cheat sheet.

@@ -9,13 +9,14 @@ import dev.projectf.viewmodel.shell.ShellViewModel;
 import java.util.Locale;
 import java.util.Objects;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyCodeCombination;
-import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 
@@ -30,7 +31,8 @@ public final class App extends Application {
 
   @Override
   public void start(Stage stage) {
-    ShellViewModel viewModel = new ShellViewModel(Locale.getDefault(), new FxSystemColourScheme());
+    ShellViewModel viewModel =
+        new ShellViewModel(Locale.getDefault(), new FxSystemColourScheme(), Platform::exit);
     Parent root = new ShellView(viewModel).root();
     Rectangle2D screen = Screen.getPrimary().getVisualBounds();
     Scene scene =
@@ -41,16 +43,21 @@ public final class App extends Application {
     scene
         .getStylesheets()
         .add(Objects.requireNonNull(App.class.getResource("app.css")).toExternalForm());
-    scene
-        .getAccelerators()
-        .put(
-            new KeyCodeCombination(KeyCode.L, KeyCombination.SHORTCUT_DOWN),
-            viewModel::toggleLanguage);
-    scene
-        .getAccelerators()
-        .put(
-            new KeyCodeCombination(KeyCode.D, KeyCombination.SHORTCUT_DOWN),
-            viewModel::toggleColourMode);
+    scene.addEventFilter(
+        KeyEvent.KEY_PRESSED,
+        event -> {
+          if (viewModel.press(pressedKeys(event), typing(scene))) {
+            event.consume();
+          }
+        });
+    scene.addEventFilter(
+        KeyEvent.KEY_TYPED,
+        event -> {
+          String character = event.getCharacter();
+          if (KeyCode.getKeyCode(character) == null && viewModel.press(character, typing(scene))) {
+            event.consume();
+          }
+        });
     viewModel.colourModeProperty().subscribe(mode -> applyColourMode(root, mode));
     stage.titleProperty().bind(viewModel.appName());
     stage.setMinWidth(MIN_WIDTH);
@@ -58,6 +65,17 @@ public final class App extends Application {
     stage.setScene(scene);
     stage.centerOnScreen();
     stage.show();
+  }
+
+  private static String pressedKeys(KeyEvent event) {
+    return (event.isControlDown() ? "Ctrl+" : "")
+        + (event.isShiftDown() ? "Shift+" : "")
+        + (event.isAltDown() ? "Alt+" : "")
+        + event.getCode().getName();
+  }
+
+  private static boolean typing(Scene scene) {
+    return scene.getFocusOwner() instanceof TextInputControl;
   }
 
   private static void applyColourMode(Parent root, ColourMode mode) {

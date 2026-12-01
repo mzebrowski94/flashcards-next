@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import atlantafx.base.theme.NordDark;
 import atlantafx.base.theme.NordLight;
 import javafx.application.Application;
+import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,6 +48,33 @@ final class AppTest {
 
     assertThat(appName.getText()).isEqualTo("Fiszki");
     assertThat(title.getText()).isEqualTo("Menu główne");
+  }
+
+  @Test
+  void f1OpensTheShortcutOverlayAndEscClosesIt(FxRobot robot) {
+    Node overlay = robot.lookup("#shortcut-overlay").query();
+
+    robot.type(KeyCode.F1);
+
+    assertThat(overlay.isVisible()).isTrue();
+
+    robot.type(KeyCode.ESCAPE);
+
+    assertThat(overlay.isVisible()).isFalse();
+
+    robot.clickOn("#help");
+
+    assertThat(overlay.isVisible()).isTrue();
+  }
+
+  @Test
+  void ctrlLSwitchesTheLanguage(FxRobot robot) {
+    Label appName = robot.lookup("#app-name").queryAs(Label.class);
+    String before = appName.getText();
+
+    robot.press(KeyCode.CONTROL).type(KeyCode.L).release(KeyCode.CONTROL);
+
+    assertThat(appName.getText()).isNotEqualTo(before);
   }
 
   @Test

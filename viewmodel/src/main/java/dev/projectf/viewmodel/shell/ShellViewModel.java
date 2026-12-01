@@ -2,13 +2,20 @@ package dev.projectf.viewmodel.shell;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableStringValue;
+import javafx.beans.value.ObservableValue;
 
 public final class ShellViewModel {
 
@@ -18,10 +25,22 @@ public final class ShellViewModel {
   private final ReadOnlyObjectWrapper<ColourMode> colourMode = new ReadOnlyObjectWrapper<>();
   private final ReadOnlyObjectWrapper<Screen> screen = new ReadOnlyObjectWrapper<>(Screen.HOME);
   private final Deque<Screen> history = new ArrayDeque<>();
+  private final ReadOnlyBooleanWrapper overlayVisible = new ReadOnlyBooleanWrapper();
+  private final Shortcut overlayShortcut;
+  private final List<Shortcut> globalShortcuts;
+  private final Map<Screen, List<Shortcut>> screenShortcuts = new EnumMap<>(Screen.class);
 
-  public ShellViewModel(Locale systemLocale, SystemColourScheme systemColourScheme) {
+  public ShellViewModel(Locale systemLocale, SystemColourScheme systemColourScheme, Runnable quit) {
     language.set(Language.of(systemLocale));
     colourMode.set(systemColourScheme.colourMode());
+    overlayShortcut =
+        new Shortcut(List.of("F1", "?"), "shell.help", () -> overlayVisible.set(true));
+    globalShortcuts =
+        List.of(
+            overlayShortcut,
+            new Shortcut(List.of("Ctrl+L"), "shortcut.toggleLanguage", this::toggleLanguage),
+            new Shortcut(List.of("Ctrl+D"), "shortcut.toggleColourMode", this::toggleColourMode),
+            new Shortcut(List.of("Ctrl+Q"), "shortcut.quit", quit));
   }
 
   public ReadOnlyObjectProperty<Language> languageProperty() {
@@ -103,6 +122,71 @@ public final class ShellViewModel {
 
   public void back() {
     screen.set(history.isEmpty() ? Screen.HOME : history.pop());
+  }
+
+  public ObservableBooleanValue overlayVisible() {
+    return overlayVisible.getReadOnlyProperty();
+  }
+
+  public String overlayKey() {
+    return overlayShortcut.keys().getFirst();
+  }
+
+  public ObservableValue<List<ShortcutHint>> overlayHints() {
+    return Bindings.createObjectBinding(
+        () ->
+            activeShortcuts()
+                .map(shortcut ->
+                    new ShortcutHint(shortcut.keys(), bundle().getString(shortcut.labelKey())))
+                .toList(),
+        language,
+        screen);
+  }
+
+  public void openOverlay() {
+    overlayVisible.set(true);
+  }
+
+  public void closeOverlay() {
+    overlayVisible.set(false);
+  }
+
+  public void declareShortcuts(Screen declaring, List<Shortcut> shortcuts) {
+    screenShortcuts.put(declaring, List.copyOf(shortcuts));
+  }
+
+  public boolean press(String keys, boolean typingInTextField) {
+    if (overlayVisible.get()) {
+      if (keys.equals("Esc") || overlayShortcut.matches(keys)) {
+        closeOverlay();
+      } else {
+        globalShortcuts.stream()
+            .filter(shortcut -> shortcut.matches(keys))
+            .findFirst()
+            .ifPresent(shortcut -> shortcut.action().run());
+      }
+      return true;
+    }
+    if (typingInTextField && plain(keys)) {
+      return false;
+    }
+    Optional<Shortcut> match =
+        activeShortcuts().filter(shortcut -> shortcut.matches(keys)).findFirst();
+    match.ifPresent(shortcut -> shortcut.action().run());
+    return match.isPresent();
+  }
+
+  private Stream<Shortcut> activeShortcuts() {
+    return Stream.concat(
+        globalShortcuts.stream(), screenShortcuts.getOrDefault(screen.get(), List.of()).stream());
+  }
+
+  private static boolean plain(String keys) {
+    if (keys.contains("Ctrl+") || keys.contains("Alt+")) {
+      return false;
+    }
+    String key = keys.substring(keys.lastIndexOf('+') + 1);
+    return key.length() <= 1 || key.equals("Space");
   }
 
   private ResourceBundle bundle() {
