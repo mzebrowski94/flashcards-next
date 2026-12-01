@@ -31,7 +31,8 @@ final class HomeViewModelTest {
           Runnable::run,
           Runnable::run,
           new Random(1),
-          new RoundViewModel(shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell)));
+          new RoundViewModel(
+              shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell, () -> Instant.EPOCH)));
 
   @Test
   void cancellingTheChooserStaysOnHome() {

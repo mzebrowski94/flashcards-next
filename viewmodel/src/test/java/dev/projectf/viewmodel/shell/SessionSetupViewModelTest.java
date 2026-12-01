@@ -35,7 +35,8 @@ final class SessionSetupViewModelTest {
   private final ShellViewModel shell =
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, () -> {});
   private final RoundViewModel round =
-      new RoundViewModel(shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell));
+      new RoundViewModel(
+          shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell, () -> Instant.EPOCH));
   private final FakeScanner scanner = new FakeScanner();
   private final List<Runnable> pendingScans = new ArrayList<>();
   private @Nullable Path chosenFolder;
@@ -236,7 +237,7 @@ final class SessionSetupViewModelTest {
     shell.press("Enter", false);
     List<String> first = roundQuestions();
 
-    shell.press("Enter", false);
+    shell.press("1", false);
 
     assertThat(roundQuestions())
         .extracting(Function.identity())
@@ -247,16 +248,19 @@ final class SessionSetupViewModelTest {
   }
 
   @Test
-  void changeMaterialsOnTheSummaryKeepsTheSelection() {
-    setup.open(ROOT);
-    row("Collections").toggle();
-    shell.press("Enter", false);
-    roundQuestions();
+  void changeMaterialsAndTheBackButtonOnTheSummaryKeepTheSelection() {
+    List<Runnable> ways = List.of(() -> shell.press("2", false), shell::back);
+    for (Runnable way : ways) {
+      setup.open(ROOT);
+      row("Collections").toggle();
+      shell.press("Enter", false);
+      roundQuestions();
 
-    shell.press("2", false);
+      way.run();
 
-    assertThat(shell.screenTitle().get()).isEqualTo("New session");
-    assertThat(setup.summary().get()).isEqualTo("1 deck selected · 2 cards");
+      assertThat(shell.screenTitle().get()).isEqualTo("New session");
+      assertThat(setup.summary().get()).isEqualTo("1 deck selected · 2 cards");
+    }
   }
 
   @Test

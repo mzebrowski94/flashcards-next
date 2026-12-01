@@ -1,6 +1,7 @@
 package dev.projectf.ui.shell;
 
 import atlantafx.base.theme.Styles;
+import dev.projectf.viewmodel.shell.CoveredDeck;
 import dev.projectf.viewmodel.shell.RoundSummaryViewModel;
 import java.util.List;
 import javafx.beans.value.ObservableStringValue;
@@ -14,6 +15,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
@@ -24,7 +26,7 @@ public final class RoundSummaryView {
   private final StackPane root = new StackPane();
 
   public RoundSummaryView(RoundSummaryViewModel viewModel) {
-    VBox column = new VBox(16, stats(viewModel), decks(viewModel), buttons(viewModel));
+    VBox column = new VBox(16, decks(viewModel), stats(viewModel), buttons(viewModel));
     column.setMaxWidth(COLUMN_MAX_WIDTH);
     column.setPadding(new Insets(28, 22, 22, 22));
     root.getChildren().add(column);
@@ -69,11 +71,28 @@ public final class RoundSummaryView {
     return panel;
   }
 
-  private static Node deckList(List<String> decks) {
-    VBox list = new VBox(6);
-    decks.forEach(deck -> list.getChildren().add(new Label(deck)));
+  private static Node deckList(List<CoveredDeck> decks) {
+    VBox list = new VBox(4);
+    decks.forEach(deck -> list.getChildren().add(deckRow(deck)));
     list.getStyleClass().add("summary-decks");
     return list;
+  }
+
+  private static Node deckRow(CoveredDeck deck) {
+    Label path = new Label(deck.categoryPath() + " ›");
+    path.getStyleClass().add("summary-deck-path");
+    path.setVisible(!deck.categoryPath().isEmpty());
+    path.setManaged(path.isVisible());
+    Label name = new Label(deck.name());
+    name.getStyleClass().add("summary-deck-name");
+    Label count = new Label(deck.cardCount());
+    count.getStyleClass().add("count-pill");
+    Region spacer = new Region();
+    HBox.setHgrow(spacer, Priority.ALWAYS);
+    HBox row = new HBox(6, path, name, spacer, count);
+    row.setAlignment(Pos.CENTER_LEFT);
+    row.getStyleClass().add("summary-deck");
+    return row;
   }
 
   private static Node buttons(RoundSummaryViewModel viewModel) {

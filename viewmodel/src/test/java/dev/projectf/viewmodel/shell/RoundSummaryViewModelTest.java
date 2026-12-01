@@ -25,12 +25,12 @@ final class RoundSummaryViewModelTest {
 
   private final ShellViewModel shell =
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, () -> {});
-  private final RoundSummaryViewModel summary = new RoundSummaryViewModel(shell);
   private Instant now = Instant.parse("2026-12-01T10:00:00Z");
+  private final RoundSummaryViewModel summary = new RoundSummaryViewModel(shell, () -> now);
   private final RoundViewModel round = new RoundViewModel(shell, () -> now, summary);
 
   @Test
-  void theSummaryShowsTheModeTheCardsTheTimeAndTheDecksCovered() {
+  void theSummaryShowsTheModeTheCardsAndTheTime() {
     start(Mode.REVIEW, MEMORY, LISTS, STACK, MIXED);
 
     finishAfter(Duration.ofSeconds(83));
@@ -40,9 +40,20 @@ final class RoundSummaryViewModelTest {
         .extracting(
             shown -> shown.mode().get(), shown -> shown.cards().get(), shown -> shown.time().get())
         .containsExactly("Review", "4", "01:23");
+  }
+
+  @Test
+  void eachDeckCoveredShowsItsCategoryPathAndItsCardsInTheOrderTheRoundShowedIt() {
+    start(Mode.REVIEW, MEMORY, LISTS, STACK, MIXED);
+    finishAfter(Duration.ZERO);
+    shell.selectLanguage(Language.POLISH);
+
     assertThat(summary.decks().getValue())
-        .extracting(Function.identity())
-        .containsExactly("Java › JVM › Memory", "Java › Collections", "Mixed");
+        .extracting(CoveredDeck::categoryPath, CoveredDeck::name, CoveredDeck::cardCount)
+        .containsExactly(
+            tuple("Java › JVM", "Memory", "2 karty"),
+            tuple("Java", "Collections", "1 karta"),
+            tuple("", "Mixed", "1 karta"));
   }
 
   @Test
@@ -70,8 +81,8 @@ final class RoundSummaryViewModelTest {
   }
 
   @Test
-  void againStartsTheNextRoundAtItsFirstCardWithTheTimeFromItsStart() {
-    for (String key : List.of("1", "Enter", "R")) {
+  void againStartsTheNextRoundAtOnceAtItsFirstCardWithTheTimeFromItsStart() {
+    for (String key : List.of("1", "R")) {
       start(Mode.REVIEW, MEMORY, LISTS);
       finishAfter(Duration.ofSeconds(50));
 
@@ -86,6 +97,24 @@ final class RoundSummaryViewModelTest {
       finishAfter(Duration.ofSeconds(7));
       assertThat(summary.time().get()).isEqualTo("00:07");
     }
+  }
+
+  @Test
+  void enterRightAfterTheSummaryOpensIsIgnoredAndStartsTheNextRoundAfterHalfASecond() {
+    start(Mode.QUIZ, MEMORY, LISTS);
+    finishAfter(Duration.ZERO);
+
+    shell.press("Enter", false);
+    String rightAfter = shell.screenTitle().get();
+    now = now.plusMillis(499);
+    shell.press("Enter", false);
+    String justBefore = shell.screenTitle().get();
+    now = now.plusMillis(1);
+    shell.press("Enter", false);
+
+    assertThat(List.of(rightAfter, justBefore, shell.screenTitle().get(), round.position().get()))
+        .extracting(Function.identity())
+        .containsExactly("Round summary", "Round summary", "Quiz", "Card 1 of 2");
   }
 
   @Test
@@ -116,14 +145,26 @@ final class RoundSummaryViewModelTest {
   }
 
   @Test
-  void mainMenuEscAndTheBackButtonOpenHome() {
-    List<Runnable> ways =
-        List.of(() -> shell.press("3", false), () -> shell.press("Esc", false), shell::back);
-    for (Runnable way : ways) {
+  void theBackButtonReturnsToSessionSetupAndItsBackToHome() {
+    start(Mode.REVIEW, MEMORY);
+    finishAfter(Duration.ZERO);
+
+    shell.back();
+    String afterBack = shell.screenTitle().get();
+    shell.back();
+
+    assertThat(List.of(afterBack, shell.screenTitle().get()))
+        .extracting(Function.identity())
+        .containsExactly("New session", "Home");
+  }
+
+  @Test
+  void mainMenuAndEscOpenHome() {
+    for (String key : List.of("3", "Esc")) {
       start(Mode.REVIEW, MEMORY);
       finishAfter(Duration.ZERO);
 
-      way.run();
+      shell.press(key, false);
 
       assertThat(shell.screenTitle().get()).isEqualTo("Home");
       assertThat(shell.backVisible().get()).isFalse();
@@ -138,7 +179,8 @@ final class RoundSummaryViewModelTest {
     assertThat(shell.overlayHints().getValue())
         .extracting(ShortcutHint::keys, ShortcutHint::label)
         .endsWith(
-            tuple(List.of("1", "Enter", "R"), "New quiz"),
+            tuple(List.of("1", "R"), "New quiz"),
+            tuple(List.of("Enter"), "New quiz"),
             tuple(List.of("2"), "Change materials"),
             tuple(List.of("3", "Esc"), "Main menu"));
   }

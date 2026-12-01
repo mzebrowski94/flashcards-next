@@ -23,7 +23,8 @@ final class RoundViewModelTest {
   private final ShellViewModel shell =
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, () -> {});
   private final RoundViewModel round =
-      new RoundViewModel(shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell));
+      new RoundViewModel(
+          shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell, () -> Instant.EPOCH));
   private final List<Seen> seen = new ArrayList<>();
 
   @Test

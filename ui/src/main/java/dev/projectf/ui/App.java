@@ -81,8 +81,9 @@ public final class App extends Application {
     this.stage = stage;
     shell = viewModel;
     FxLibraryChooser chooser = new FxLibraryChooser(stage);
-    RoundSummaryViewModel summary = new RoundSummaryViewModel(viewModel);
-    RoundViewModel round = new RoundViewModel(viewModel, Clock.systemUTC(), summary);
+    Clock clock = Clock.systemUTC();
+    RoundSummaryViewModel summary = new RoundSummaryViewModel(viewModel, clock);
+    RoundViewModel round = new RoundViewModel(viewModel, clock, summary);
     SessionSetupViewModel sessionSetup =
         new SessionSetupViewModel(
             viewModel,

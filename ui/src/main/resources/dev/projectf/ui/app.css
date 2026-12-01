@@ -277,4 +277,6 @@
 
 .stat-value { -fx-font-size: 28px; -fx-font-weight: bold; }
 
-.summary-decks .label { -fx-font-size: 16px; }
+.summary-deck { -fx-padding: 6 4; }
+.summary-deck-path { -fx-font-size: 17px; -fx-text-fill: -color-fg-muted; }
+.summary-deck-name { -fx-font-size: 17px; -fx-font-weight: bold; }

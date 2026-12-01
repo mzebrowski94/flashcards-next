@@ -1,8 +1,13 @@
 package dev.projectf.viewmodel.shell;
 
+import dev.projectf.core.library.Card;
 import dev.projectf.core.round.Mode;
 import dev.projectf.core.round.Round;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import javafx.beans.binding.Bindings;
@@ -15,26 +20,33 @@ public final class RoundSummaryViewModel {
   private static final String AGAIN_KEY = "1";
   private static final String CHANGE_MATERIALS_KEY = "2";
   private static final String MAIN_MENU_KEY = "3";
+  private static final String GUARDED_AGAIN_KEY = "Enter";
+  private static final Duration ENTER_GUARD = Duration.ofMillis(500);
 
   private final ShellViewModel shell;
+  private final InstantSource clock;
   private final ReadOnlyObjectWrapper<Round> round =
       new ReadOnlyObjectWrapper<>(new Round(Mode.REVIEW, List.of()));
   private final ReadOnlyObjectWrapper<Duration> taken = new ReadOnlyObjectWrapper<>(Duration.ZERO);
   private Runnable nextRound = () -> {};
+  private Instant openedAt = Instant.EPOCH;
 
-  public RoundSummaryViewModel(ShellViewModel shell) {
+  public RoundSummaryViewModel(ShellViewModel shell, InstantSource clock) {
     this.shell = shell;
-    shell.declareBack(Screen.ROUND_SUMMARY, this::mainMenu);
+    this.clock = clock;
+    shell.declareBack(Screen.ROUND_SUMMARY, this::changeMaterials);
   }
 
   void show(Round finished, Duration roundTime, Runnable nextRound) {
     round.set(finished);
     taken.set(roundTime);
     this.nextRound = nextRound;
+    openedAt = clock.instant();
     shell.declareShortcuts(
         Screen.ROUND_SUMMARY,
         List.of(
-            new Shortcut(List.of(AGAIN_KEY, "Enter", "R"), againLabel(), this::again),
+            new Shortcut(List.of(AGAIN_KEY, "R"), againLabel(), this::again),
+            new Shortcut(List.of(GUARDED_AGAIN_KEY), againLabel(), this::againUnlessJustOpened),
             new Shortcut(
                 List.of(CHANGE_MATERIALS_KEY), "summary.changeMaterials", this::changeMaterials),
             new Shortcut(List.of(MAIN_MENU_KEY, "Esc"), "summary.mainMenu", this::mainMenu)));
@@ -43,6 +55,12 @@ public final class RoundSummaryViewModel {
 
   public void again() {
     nextRound.run();
+  }
+
+  private void againUnlessJustOpened() {
+    if (Duration.between(openedAt, clock.instant()).compareTo(ENTER_GUARD) >= 0) {
+      again();
+    }
   }
 
   public void changeMaterials() {
@@ -74,10 +92,26 @@ public final class RoundSummaryViewModel {
         taken);
   }
 
-  public ObservableValue<List<String>> decks() {
-    return Bindings.createObjectBinding(
-        () -> round.get().cards().stream().map(RoundViewModel::breadcrumb).distinct().toList(),
-        round);
+  public ObservableValue<List<CoveredDeck>> decks() {
+    return Bindings.createObjectBinding(this::coveredDecks, shell.languageProperty(), round);
+  }
+
+  private List<CoveredDeck> coveredDecks() {
+    var cardsPerDeck = new LinkedHashMap<String, List<Card>>();
+    round
+        .get()
+        .cards()
+        .forEach(card ->
+            cardsPerDeck
+                .computeIfAbsent(RoundViewModel.breadcrumb(card), key -> new ArrayList<>())
+                .add(card));
+    return cardsPerDeck.values().stream()
+        .map(cards ->
+            new CoveredDeck(
+                RoundViewModel.categoryPath(cards.getFirst()),
+                cards.getFirst().deck(),
+                shell.count("count.card", cards.size())))
+        .toList();
   }
 
   public ObservableStringValue modeTitle() {

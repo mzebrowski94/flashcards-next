@@ -141,7 +141,8 @@ final class RememberedStateTest {
             Runnable::run,
             Runnable::run,
             new Random(3),
-            new RoundViewModel(shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell)));
+            new RoundViewModel(
+                shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell, () -> Instant.EPOCH)));
     shell.declareShortcuts(Screen.SESSION_SETUP, setup.shortcuts());
     return setup;
   }

@@ -132,6 +132,10 @@ public final class RoundViewModel {
         Stream.concat(shown.categoryPath().stream(), Stream.of(shown.deck())).toList());
   }
 
+  static String categoryPath(Card shown) {
+    return String.join(BREADCRUMB_SEPARATOR, shown.categoryPath());
+  }
+
   public ObservableStringValue question() {
     return Bindings.createStringBinding(() -> card.get().question(), card);
   }
