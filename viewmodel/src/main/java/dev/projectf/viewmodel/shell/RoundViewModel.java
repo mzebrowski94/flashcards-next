@@ -144,6 +144,10 @@ public final class RoundViewModel {
     return Bindings.createStringBinding(() -> card.get().answer(), card);
   }
 
+  public ObservableDoubleValue zoomScale() {
+    return shell.zoomScale();
+  }
+
   public ObservableBooleanValue revealed() {
     return revealed.getReadOnlyProperty();
   }
@@ -158,9 +162,14 @@ public final class RoundViewModel {
 
   public ObservableStringValue nextText() {
     return Bindings.createStringBinding(
-        () -> shell.format(revealed.get() ? "round.nextCard" : "round.showAnswer"),
-        shell.languageProperty(),
-        revealed);
+        () -> shell.format(nextTextKey()), shell.languageProperty(), revealed, index, round);
+  }
+
+  private String nextTextKey() {
+    if (!revealed.get()) {
+      return "round.showAnswer";
+    }
+    return index.get() == round.get().cards().size() - 1 ? "round.finish" : "round.nextCard";
   }
 
   public ObservableStringValue answerHint() {
@@ -203,6 +212,8 @@ public final class RoundViewModel {
     return List.of(
         new Shortcut(List.of(NEXT_KEY, "Enter", "Right"), "round.advance", this::next),
         new Shortcut(List.of(PREVIOUS_KEY), "round.previous", this::previous),
+        new Shortcut(List.of("-"), "shell.zoomOut", shell::zoomOut),
+        new Shortcut(List.of("+"), "shell.zoomIn", shell::zoomIn),
         new Shortcut(List.of(END_KEY), "round.end", this::askToEnd));
   }
 

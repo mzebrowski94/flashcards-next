@@ -2,8 +2,10 @@ package dev.projectf.ui.shell;
 
 import atlantafx.base.theme.Styles;
 import dev.projectf.viewmodel.shell.RoundViewModel;
+import java.util.Locale;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableBooleanValue;
+import javafx.beans.value.ObservableDoubleValue;
 import javafx.beans.value.ObservableStringValue;
 import javafx.event.Event;
 import javafx.geometry.Insets;
@@ -72,17 +74,22 @@ public final class RoundView {
     question.setWrapText(true);
     VBox card = new VBox(question);
     card.getStyleClass().add("panel");
+    zoom(card, viewModel);
     return card;
   }
 
   private static Node answer(RoundViewModel viewModel) {
     ObservableStringValue markdown = viewModel.answer();
+    ObservableDoubleValue scale = viewModel.zoomScale();
     BorderPane answer = new BorderPane();
     answer.setId("round-answer");
     answer
         .centerProperty()
-        .bind(Bindings.createObjectBinding(() -> new AnswerText(markdown.get()), markdown));
+        .bind(
+            Bindings.createObjectBinding(
+                () -> new AnswerText(markdown.get(), scale.get()), markdown, scale));
     visible(answer, viewModel.revealed());
+    zoom(answer, viewModel);
     HBox hint =
         new HBox(
             10, new KeyBadge(viewModel.nextKey()), label(viewModel.answerHint(), "answer-hint"));
@@ -141,6 +148,14 @@ public final class RoundView {
     backdrop.visibleProperty().bind(viewModel.confirming());
     backdrop.setOnMouseClicked(event -> viewModel.cancelEnd());
     return backdrop;
+  }
+
+  private static void zoom(Node node, RoundViewModel viewModel) {
+    ObservableDoubleValue scale = viewModel.zoomScale();
+    node.styleProperty()
+        .bind(
+            Bindings.createStringBinding(
+                () -> String.format(Locale.ROOT, "-fx-font-size: %.2fem;", scale.get()), scale));
   }
 
   private static void visible(Node node, ObservableBooleanValue shown) {

@@ -87,6 +87,7 @@ public final class ShellView {
     HBox right =
         new HBox(
             10,
+            zoomControls(viewModel),
             help,
             divider(),
             modeToggle(viewModel, ColourMode.LIGHT),
@@ -108,6 +109,30 @@ public final class ShellView {
     StackPane bar = new StackPane(row, title);
     bar.getStyleClass().add("top-bar");
     return bar;
+  }
+
+  private static Node zoomControls(ShellViewModel viewModel) {
+    Button zoomOut = new Button(null, icon(Material2OutlinedMZ.ZOOM_OUT, "icon-22"));
+    zoomOut.setId("zoom-out");
+    zoomOut.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT);
+    zoomOut.disableProperty().bind(viewModel.zoomOutDisabled());
+    zoomOut.setTooltip(tooltip(viewModel.zoomOutText()));
+    zoomOut.setOnAction(event -> viewModel.zoomOut());
+    Label level = new Label();
+    level.setId("zoom-level");
+    level.getStyleClass().add("zoom-level");
+    level.textProperty().bind(viewModel.zoomText());
+    Button zoomIn = new Button(null, icon(Material2OutlinedMZ.ZOOM_IN, "icon-22"));
+    zoomIn.setId("zoom-in");
+    zoomIn.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT);
+    zoomIn.disableProperty().bind(viewModel.zoomInDisabled());
+    zoomIn.setTooltip(tooltip(viewModel.zoomInText()));
+    zoomIn.setOnAction(event -> viewModel.zoomIn());
+    HBox zoom = new HBox(4, zoomOut, level, zoomIn, divider());
+    zoom.setAlignment(Pos.CENTER);
+    zoom.visibleProperty().bind(viewModel.zoomVisible());
+    zoom.managedProperty().bind(zoom.visibleProperty());
+    return zoom;
   }
 
   private static Node modeToggle(ShellViewModel viewModel, ColourMode mode) {

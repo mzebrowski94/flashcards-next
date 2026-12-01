@@ -33,7 +33,8 @@ final class StateFileTest {
                 List.of(Path.of("Java", "Memory.md"), Path.of("Mixed.md")),
                 Mode.QUIZ,
                 true,
-                37));
+                37),
+            130);
     StateFile file = new StateFile(directory.resolve("Flashcards").resolve("state.properties"));
 
     file.save(state);
@@ -58,7 +59,8 @@ final class StateFileTest {
             "language=KLINGON\n",
             "colourMode=DARK\nwindow.width=wide\n",
             "language=POLISH\nsession.library=notes\nsession.mode=REVIEW\n",
-            "language=POLISH\nbroken=\\u12\n")) {
+            "language=POLISH\nbroken=\\u12\n",
+            "language=POLISH\nzoom=large\n")) {
       Files.writeString(path, content);
       loaded.add(new StateFile(path).load());
     }

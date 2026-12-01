@@ -2,6 +2,7 @@ package dev.projectf.ui.shell;
 
 import dev.projectf.ui.shell.AnswerBlock.Kind;
 import dev.projectf.ui.shell.AnswerBlock.Span;
+import java.util.Locale;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -15,16 +16,18 @@ import javafx.scene.text.TextFlow;
 final class AnswerText extends VBox {
 
   private static final double INDENT = 24;
+  private static final double TEXT_SIZE = 17;
+  private static final double CODE_SIZE = 15;
 
-  AnswerText(String markdown) {
+  AnswerText(String markdown, double scale) {
     super(10);
     for (AnswerBlock block : AnswerMarkdown.blocks(markdown)) {
-      getChildren().add(row(block));
+      getChildren().add(row(block, scale));
     }
   }
 
-  private static Node row(AnswerBlock block) {
-    Node body = block.kind() == Kind.CODE ? codeBlock(block) : flow(block);
+  private static Node row(AnswerBlock block, double scale) {
+    Node body = block.kind() == Kind.CODE ? codeBlock(block, scale) : flow(block, scale);
     if (block.depth() == 0) {
       return body;
     }
@@ -38,25 +41,28 @@ final class AnswerText extends VBox {
     return row;
   }
 
-  private static TextFlow flow(AnswerBlock block) {
+  private static TextFlow flow(AnswerBlock block, double scale) {
     TextFlow flow = new TextFlow();
     flow.getStyleClass().add("answer-flow");
     for (Span span : block.spans()) {
-      flow.getChildren().add(text(span));
+      flow.getChildren().add(text(span, scale));
     }
     return flow;
   }
 
-  private static Node codeBlock(AnswerBlock block) {
-    TextFlow flow = flow(block);
+  private static Node codeBlock(AnswerBlock block, double scale) {
+    TextFlow flow = flow(block, scale);
     VBox box = new VBox(flow);
     box.getStyleClass().add("answer-code-block");
     return box;
   }
 
-  private static Text text(Span span) {
+  private static Text text(Span span, double scale) {
     Text text = new Text(span.text());
     text.getStyleClass().add("answer-span");
+    text.setStyle(
+        String.format(
+            Locale.ROOT, "-fx-font-size: %.1fpx;", (span.code() ? CODE_SIZE : TEXT_SIZE) * scale));
     if (span.bold()) {
       text.getStyleClass().add("answer-bold");
     }

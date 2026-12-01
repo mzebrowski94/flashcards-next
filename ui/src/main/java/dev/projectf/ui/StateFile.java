@@ -26,6 +26,7 @@ final class StateFile implements StateStore {
   private static final String FILE_NAME = "state.properties";
   private static final String LANGUAGE = "language";
   private static final String COLOUR_MODE = "colourMode";
+  private static final String ZOOM = "zoom";
   private static final String WINDOW = "window.";
   private static final String SESSION = "session.";
   private static final String DECK = SESSION + "deck.";
@@ -63,7 +64,8 @@ final class StateFile implements StateStore {
               ? ColourMode.valueOf(required(properties, COLOUR_MODE))
               : null,
           window(properties),
-          session(properties));
+          session(properties),
+          has(properties, ZOOM) ? Integer.valueOf(required(properties, ZOOM)) : null);
     } catch (IOException | IllegalArgumentException e) {
       return StoredState.NONE;
     }
@@ -77,6 +79,9 @@ final class StateFile implements StateStore {
     }
     if (state.colourMode() != null) {
       properties.setProperty(COLOUR_MODE, state.colourMode().name());
+    }
+    if (state.zoomPercent() != null) {
+      properties.setProperty(ZOOM, String.valueOf(state.zoomPercent()));
     }
     WindowPlacement window = state.window();
     if (window != null) {

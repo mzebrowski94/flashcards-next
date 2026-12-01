@@ -28,7 +28,7 @@ final class RoundViewModelTest {
   private final List<Seen> seen = new ArrayList<>();
 
   @Test
-  void eachPressRevealsTheAnswerUnderTheQuestionThenGoesToTheNextCard() {
+  void eachPressRevealsTheAnswerThenGoesToTheNextCardAndTheLastAnswerOffersFinish() {
     start(Mode.REVIEW, MEMORY, LISTS);
     see();
 
@@ -42,7 +42,72 @@ final class RoundViewModelTest {
             tuple("What is the heap?", false, "Show answer"),
             tuple("What is the heap?", true, "Next card"),
             tuple("What is a list?", false, "Show answer"),
-            tuple("What is a list?", true, "Next card"));
+            tuple("What is a list?", true, "Finish"));
+  }
+
+  @Test
+  void finishFollowsTheLanguageAndGoingBackOffersTheNextCardAgain() {
+    start(Mode.REVIEW, MEMORY, LISTS);
+    round.next();
+    round.next();
+    round.next();
+
+    shell.selectLanguage(Language.POLISH);
+    String finish = round.nextText().get();
+    press("Left");
+
+    assertThat(List.of(finish, round.nextText().get()))
+        .extracting(String::valueOf)
+        .containsExactly("Zakończ", "Następna karta");
+  }
+
+  @Test
+  void plusAndMinusZoomInStepsAndStopAtTheLimitsWithTheButtonDisabled() {
+    start(Mode.REVIEW, MEMORY);
+    List<Zoom> zooms = new ArrayList<>();
+    zooms.add(zoom());
+
+    press("+");
+    zooms.add(zoom());
+    for (int press = 0; press < 12; press++) {
+      press("+");
+    }
+    zooms.add(zoom());
+    for (int press = 0; press < 12; press++) {
+      press("-");
+    }
+    zooms.add(zoom());
+    for (int press = 0; press < 3; press++) {
+      press("-");
+    }
+    zooms.add(zoom());
+
+    assertThat(zooms)
+        .extracting(Zoom::level, Zoom::outDisabled, Zoom::inDisabled)
+        .containsExactly(
+            tuple("100%", false, false),
+            tuple("110%", false, false),
+            tuple("200%", false, true),
+            tuple("80%", false, false),
+            tuple("70%", true, false));
+  }
+
+  @Test
+  void theZoomControlsAndKeysAreOnTheRoundScreenOnly() {
+    List<Boolean> shown = new ArrayList<>();
+    shown.add(shell.zoomVisible().get());
+    shell.open(Screen.SESSION_SETUP);
+    shell.press("+", false);
+    shown.add(shell.zoomVisible().get());
+    String outsideTheRound = shell.zoomText().get();
+    round.start(() -> new Round(Mode.REVIEW, List.of(MEMORY)));
+    shown.add(shell.zoomVisible().get());
+    press("Space");
+    press("Space");
+    shown.add(shell.zoomVisible().get());
+
+    assertThat(shown).extracting(Boolean::booleanValue).containsExactly(false, false, true, false);
+    assertThat(outsideTheRound).isEqualTo("100%");
   }
 
   @Test
@@ -178,6 +243,8 @@ final class RoundViewModelTest {
         .endsWith(
             tuple(List.of("Space", "Enter", "Right"), "Show the answer, then the next card"),
             tuple(List.of("Left"), "Previous"),
+            tuple(List.of("-"), "Smaller text"),
+            tuple(List.of("+"), "Larger text"),
             tuple(List.of("Esc"), "End round"));
   }
 
@@ -233,6 +300,13 @@ final class RoundViewModelTest {
             round.nextText().get(),
             round.previousDisabled().get()));
   }
+
+  private Zoom zoom() {
+    return new Zoom(
+        shell.zoomText().get(), shell.zoomOutDisabled().get(), shell.zoomInDisabled().get());
+  }
+
+  private record Zoom(String level, boolean outDisabled, boolean inDisabled) {}
 
   private record Seen(
       String position,

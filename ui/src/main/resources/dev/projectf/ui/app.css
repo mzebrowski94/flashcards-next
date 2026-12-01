@@ -42,6 +42,8 @@
 
 .app-name { -fx-font-size: 17px; -fx-font-weight: bold; }
 
+.zoom-level { -fx-font-size: 13px; -fx-text-fill: -color-fg-muted; -fx-min-width: 40; -fx-alignment: center; }
+
 .screen-title { -fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: -color-fg-muted; }
 
 .bar-divider {
@@ -229,7 +231,9 @@
 
 .round-progress > .track { -fx-background-color: -color-border-muted; }
 
-.round-question { -fx-font-size: 24px; -fx-font-weight: 600; }
+/* The Round zoom sets an em font size on the question card and the answer: their labels size in em of the root 15px.
+   Text nodes resolve em against the root, not the zoomed parent, so AnswerText sizes the answer spans itself. */
+.round-question { -fx-font-size: 1.6em; -fx-font-weight: 600; }
 
 .scroll-pane.round-scroll,
 .scroll-pane.round-scroll > .viewport { -fx-background-color: transparent; -fx-background: transparent; }
@@ -251,12 +255,12 @@
 }
 
 .answer-flow { -fx-line-spacing: 3; }
-.answer-span { -fx-font-size: 17px; -fx-fill: -color-fg-default; }
+.answer-span { -fx-fill: -color-fg-default; }
 .answer-span.answer-bold { -fx-font-weight: bold; }
 .answer-span.answer-italic { -fx-font-style: italic; }
-.answer-span.answer-code { -fx-font-family: "monospace"; -fx-font-size: 15px; -fx-fill: -color-accent-fg; }
+.answer-span.answer-code { -fx-font-family: "monospace"; -fx-fill: -color-accent-fg; }
 .answer-code-block .answer-span.answer-code { -fx-fill: -color-fg-default; }
-.answer-marker { -fx-font-size: 17px; -fx-text-fill: -color-fg-muted; }
+.answer-marker { -fx-font-size: 1.1333em; -fx-text-fill: -color-fg-muted; }
 
 .answer-code-block {
   -fx-background-color: -color-bg-subtle;

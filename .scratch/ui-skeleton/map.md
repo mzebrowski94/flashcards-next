@@ -40,6 +40,7 @@ A working end-to-end UI skeleton on `main`: from the Home screen the user picks 
 - [Persist state and Resume session](issues/10-state-persistence-and-resume.md): `viewmodel` `StateStore` port with `StoredState` / `Session` / `WindowPlacement` records, `ui` `StateFile` in the per-user app data dir; `ShellViewModel` loads and saves, `SessionSetupViewModel.resume(Session)`, Home enables Resume when the Library folder exists
 - [Render Markdown in card answers](issues/11-markdown-answers.md): `ui.shell` `AnswerMarkdown.blocks` maps commonmark to flat `AnswerBlock`s (kind, list depth, marker, styled `Span`s), `AnswerText` renders them in `RoundView`; anything unsupported falls back to plain text
 - [Round summary: back to Session setup, a short Enter guard, Decks covered up front](issues/12-round-summary-follow-ups.md): summary back opens Session setup; `RoundSummaryViewModel(shell, clock)` ignores `Enter` for 500 ms after opening (its own `Shortcut`); `decks()` gives `CoveredDeck(categoryPath, name, cardCount)`, shown first with a count pill
+- [Round screen: "Finish" on the last Card, zoom for question and answer](issues/13-round-finish-and-zoom.md): `nextText` reads "Finish" on the last answer; `ShellViewModel` keeps the Zoom (70-200 %, `StoredState.zoomPercent`, `zoom=` in `state.properties`), top-bar buttons on `Screen.ROUND` only, `-`/`+` on the Round; `AnswerText(markdown, scale)` sizes spans in px since `Text` em ignores the parent
 
 ## Not yet specified
 

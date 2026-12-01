@@ -55,6 +55,20 @@ final class RememberedStateTest {
   }
 
   @Test
+  void theZoomSurvivesARestart() {
+    ShellViewModel shell = shell();
+    shell.zoomIn();
+    shell.zoomIn();
+    store.state = store.saved.getLast();
+
+    ShellViewModel restarted = shell();
+
+    assertThat(List.of(shell.zoomText().get(), restarted.zoomText().get()))
+        .extracting(String::valueOf)
+        .containsExactly("120%", "120%");
+  }
+
+  @Test
   void startingARoundStoresTheSession() throws IOException {
     Path library = Files.createDirectory(folders.resolve("notes"));
     ShellViewModel shell = shell();

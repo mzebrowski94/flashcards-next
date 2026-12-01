@@ -13,9 +13,11 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableBooleanValue;
+import javafx.beans.value.ObservableDoubleValue;
 import javafx.beans.value.ObservableStringValue;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
@@ -25,6 +27,10 @@ import org.jspecify.annotations.Nullable;
 public final class ShellViewModel {
 
   private static final String BUNDLE = "dev.projectf.viewmodel.messages";
+  private static final int MIN_ZOOM = 70;
+  private static final int MAX_ZOOM = 200;
+  private static final int ZOOM_STEP = 10;
+  private static final int DEFAULT_ZOOM = 100;
   private static final StateStore NOTHING_STORED =
       new StateStore() {
         @Override
@@ -38,6 +44,7 @@ public final class ShellViewModel {
 
   private final ReadOnlyObjectWrapper<Language> language = new ReadOnlyObjectWrapper<>();
   private final ReadOnlyObjectWrapper<ColourMode> colourMode = new ReadOnlyObjectWrapper<>();
+  private final ReadOnlyIntegerWrapper zoom = new ReadOnlyIntegerWrapper();
   private final ReadOnlyObjectWrapper<Screen> screen = new ReadOnlyObjectWrapper<>(Screen.HOME);
   private final Deque<Screen> history = new ArrayDeque<>();
   private final ReadOnlyBooleanWrapper overlayVisible = new ReadOnlyBooleanWrapper();
@@ -64,8 +71,11 @@ public final class ShellViewModel {
     language.set(loaded.language() == null ? Language.of(systemLocale) : loaded.language());
     colourMode.set(
         loaded.colourMode() == null ? systemColourScheme.colourMode() : loaded.colourMode());
+    Integer zoomPercent = loaded.zoomPercent();
+    zoom.set(zoomPercent == null ? DEFAULT_ZOOM : Math.clamp(zoomPercent, MIN_ZOOM, MAX_ZOOM));
     language.subscribe((previous, changed) -> remember(state -> state.withLanguage(changed)));
     colourMode.subscribe((previous, changed) -> remember(state -> state.withColourMode(changed)));
+    zoom.subscribe((previous, changed) -> remember(state -> state.withZoom(changed.intValue())));
     this.quit = quit;
     overlayShortcut =
         new Shortcut(List.of("F1", "?"), "shell.help", () -> overlayVisible.set(true));
@@ -143,6 +153,43 @@ public final class ShellViewModel {
 
   public void toggleColourMode() {
     colourMode.set(colourMode.get() == ColourMode.LIGHT ? ColourMode.DARK : ColourMode.LIGHT);
+  }
+
+  public ObservableDoubleValue zoomScale() {
+    return zoom.divide(100.0);
+  }
+
+  public ObservableStringValue zoomText() {
+    return Bindings.createStringBinding(
+        () -> format("shell.zoomLevel", zoom.get()), language, zoom);
+  }
+
+  public ObservableBooleanValue zoomVisible() {
+    return screen.isEqualTo(Screen.ROUND);
+  }
+
+  public ObservableBooleanValue zoomInDisabled() {
+    return zoom.greaterThanOrEqualTo(MAX_ZOOM);
+  }
+
+  public ObservableBooleanValue zoomOutDisabled() {
+    return zoom.lessThanOrEqualTo(MIN_ZOOM);
+  }
+
+  public ObservableStringValue zoomInText() {
+    return text("shell.zoomIn");
+  }
+
+  public ObservableStringValue zoomOutText() {
+    return text("shell.zoomOut");
+  }
+
+  public void zoomIn() {
+    zoom.set(Math.min(MAX_ZOOM, zoom.get() + ZOOM_STEP));
+  }
+
+  public void zoomOut() {
+    zoom.set(Math.max(MIN_ZOOM, zoom.get() - ZOOM_STEP));
   }
 
   public void open(Screen next) {
