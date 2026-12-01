@@ -2,6 +2,7 @@ package dev.projectf.ui.shell;
 
 import atlantafx.base.theme.Styles;
 import dev.projectf.viewmodel.shell.RoundViewModel;
+import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableStringValue;
 import javafx.event.Event;
@@ -13,6 +14,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -74,9 +76,12 @@ public final class RoundView {
   }
 
   private static Node answer(RoundViewModel viewModel) {
-    Label answer = label(viewModel.answer(), "answer-text");
+    ObservableStringValue markdown = viewModel.answer();
+    BorderPane answer = new BorderPane();
     answer.setId("round-answer");
-    answer.setWrapText(true);
+    answer
+        .centerProperty()
+        .bind(Bindings.createObjectBinding(() -> new AnswerText(markdown.get()), markdown));
     visible(answer, viewModel.revealed());
     HBox hint =
         new HBox(

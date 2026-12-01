@@ -250,7 +250,19 @@
   -fx-max-width: 4;
 }
 
-.answer-text { -fx-font-size: 17px; -fx-line-spacing: 3; }
+.answer-flow { -fx-line-spacing: 3; }
+.answer-span { -fx-font-size: 17px; -fx-fill: -color-fg-default; }
+.answer-span.answer-bold { -fx-font-weight: bold; }
+.answer-span.answer-italic { -fx-font-style: italic; }
+.answer-span.answer-code { -fx-font-family: "monospace"; -fx-font-size: 15px; -fx-fill: -color-accent-fg; }
+.answer-code-block .answer-span.answer-code { -fx-fill: -color-fg-default; }
+.answer-marker { -fx-font-size: 17px; -fx-text-fill: -color-fg-muted; }
+
+.answer-code-block {
+  -fx-background-color: -color-bg-subtle;
+  -fx-background-radius: 8;
+  -fx-padding: 10 12;
+}
 .answer-hint { -fx-font-size: 17px; -fx-text-fill: -color-fg-muted; }
 
 .confirm-question { -fx-font-size: 18px; -fx-font-weight: bold; }
