@@ -65,11 +65,13 @@ public final class HomeView {
             viewModel.newSessionKey());
     newSession.setId("new-session");
     newSession.setOnAction(event -> viewModel.newSession());
+    HighlightOutline.show(newSession, viewModel.newSessionHighlighted());
     Button resume =
         menuRow(Material2OutlinedAL.HISTORY, viewModel.resumeText(), viewModel.resumeKey());
     resume.setId("resume");
     resume.disableProperty().bind(viewModel.resumeDisabled());
     resume.setOnAction(event -> viewModel.resume());
+    HighlightOutline.show(resume, viewModel.resumeHighlighted());
     StackPane resumeHolder = new StackPane(resume);
     Tooltip reason = new Tooltip();
     reason.textProperty().bind(viewModel.resumeReason());
@@ -78,6 +80,7 @@ public final class HomeView {
         menuRow(Material2OutlinedAL.EXIT_TO_APP, viewModel.exitText(), viewModel.exitKey());
     exit.setId("exit");
     exit.setOnAction(event -> viewModel.exit());
+    HighlightOutline.show(exit, viewModel.exitHighlighted());
     VBox menu = new VBox(4, newSession, new Separator(), resumeHolder, new Separator(), exit);
     menu.getStyleClass().add("panel");
     menu.setPrefWidth(COLUMN_WIDTH);

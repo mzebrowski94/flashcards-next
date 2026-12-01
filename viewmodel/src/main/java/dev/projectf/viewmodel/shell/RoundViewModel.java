@@ -25,6 +25,8 @@ public final class RoundViewModel {
   private static final String END_KEY = "Esc";
   private static final String CONFIRM_KEY = "Enter";
   private static final String BREADCRUMB_SEPARATOR = " › ";
+  private static final int CANCEL = 0;
+  private static final int END = 1;
   private static final Card NO_CARD = new Card("", "", "", List.of());
 
   private final ShellViewModel shell;
@@ -36,6 +38,7 @@ public final class RoundViewModel {
   private final ReadOnlyBooleanWrapper revealed = new ReadOnlyBooleanWrapper();
   private final ReadOnlyBooleanWrapper confirming = new ReadOnlyBooleanWrapper();
   private final ObjectBinding<Card> card;
+  private final Highlight confirmation;
   private Supplier<Round> rounds = round::get;
   private Instant startedAt = Instant.EPOCH;
 
@@ -48,6 +51,9 @@ public final class RoundViewModel {
             () -> round.get().cards().isEmpty() ? NO_CARD : round.get().cards().get(index.get()),
             round,
             index);
+    confirmation =
+        new Highlight(
+            END, List.of(new Highlight.Choice(this::cancelEnd), new Highlight.Choice(this::end)));
     shell.declareShortcuts(Screen.ROUND, roundShortcuts());
     shell.declareBack(Screen.ROUND, this::askToEnd);
   }
@@ -87,11 +93,13 @@ public final class RoundViewModel {
   }
 
   public void askToEnd() {
+    confirmation.reset();
     confirming.set(true);
     shell.declareShortcuts(
         Screen.ROUND,
         List.of(
-            new Shortcut(List.of(CONFIRM_KEY), "round.end", this::end),
+            confirmation.arrows("Left", "Right"),
+            new Shortcut(List.of(CONFIRM_KEY), "highlight.run", confirmation::run),
             new Shortcut(List.of(END_KEY), "round.cancel", this::cancelEnd)));
   }
 
@@ -158,6 +166,14 @@ public final class RoundViewModel {
 
   public ObservableBooleanValue confirming() {
     return confirming.getReadOnlyProperty();
+  }
+
+  public ObservableBooleanValue cancelHighlighted() {
+    return confirmation.on(CANCEL);
+  }
+
+  public ObservableBooleanValue endHighlighted() {
+    return confirmation.on(END);
   }
 
   public ObservableStringValue nextText() {

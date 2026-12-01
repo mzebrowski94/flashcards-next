@@ -295,7 +295,7 @@ public final class ShellViewModel {
         globalShortcuts.stream()
             .filter(shortcut -> shortcut.matches(keys))
             .findFirst()
-            .ifPresent(shortcut -> shortcut.action().run());
+            .ifPresent(shortcut -> shortcut.action().accept(keys));
       }
       return true;
     }
@@ -304,7 +304,7 @@ public final class ShellViewModel {
     }
     Optional<Shortcut> match =
         activeShortcuts().filter(shortcut -> shortcut.matches(keys)).findFirst();
-    match.ifPresent(shortcut -> shortcut.action().run());
+    match.ifPresent(shortcut -> shortcut.action().accept(keys));
     return match.isPresent();
   }
 

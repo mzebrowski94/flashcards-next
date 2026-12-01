@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableStringValue;
 import javafx.beans.value.ObservableValue;
 
@@ -20,11 +21,15 @@ public final class RoundSummaryViewModel {
   private static final String AGAIN_KEY = "1";
   private static final String CHANGE_MATERIALS_KEY = "2";
   private static final String MAIN_MENU_KEY = "3";
-  private static final String GUARDED_AGAIN_KEY = "Enter";
+  private static final String GUARDED_KEY = "Enter";
+  private static final int AGAIN = 0;
+  private static final int CHANGE_MATERIALS = 1;
+  private static final int MAIN_MENU = 2;
   private static final Duration ENTER_GUARD = Duration.ofMillis(500);
 
   private final ShellViewModel shell;
   private final InstantSource clock;
+  private final Highlight highlight;
   private final ReadOnlyObjectWrapper<Round> round =
       new ReadOnlyObjectWrapper<>(new Round(Mode.REVIEW, List.of()));
   private final ReadOnlyObjectWrapper<Duration> taken = new ReadOnlyObjectWrapper<>(Duration.ZERO);
@@ -34,6 +39,13 @@ public final class RoundSummaryViewModel {
   public RoundSummaryViewModel(ShellViewModel shell, InstantSource clock) {
     this.shell = shell;
     this.clock = clock;
+    highlight =
+        new Highlight(
+            AGAIN,
+            List.of(
+                new Highlight.Choice(this::again),
+                new Highlight.Choice(this::changeMaterials),
+                new Highlight.Choice(this::mainMenu)));
     shell.declareBack(Screen.ROUND_SUMMARY, this::changeMaterials);
   }
 
@@ -42,14 +54,16 @@ public final class RoundSummaryViewModel {
     taken.set(roundTime);
     this.nextRound = nextRound;
     openedAt = clock.instant();
+    highlight.reset();
     shell.declareShortcuts(
         Screen.ROUND_SUMMARY,
         List.of(
             new Shortcut(List.of(AGAIN_KEY, "R"), againLabel(), this::again),
-            new Shortcut(List.of(GUARDED_AGAIN_KEY), againLabel(), this::againUnlessJustOpened),
             new Shortcut(
                 List.of(CHANGE_MATERIALS_KEY), "summary.changeMaterials", this::changeMaterials),
-            new Shortcut(List.of(MAIN_MENU_KEY, "Esc"), "summary.mainMenu", this::mainMenu)));
+            new Shortcut(List.of(MAIN_MENU_KEY, "Esc"), "summary.mainMenu", this::mainMenu),
+            highlight.arrows("Left", "Right"),
+            new Shortcut(List.of(GUARDED_KEY), "highlight.run", this::runUnlessJustOpened)));
     shell.open(Screen.ROUND_SUMMARY);
   }
 
@@ -57,9 +71,9 @@ public final class RoundSummaryViewModel {
     nextRound.run();
   }
 
-  private void againUnlessJustOpened() {
+  private void runUnlessJustOpened() {
     if (Duration.between(openedAt, clock.instant()).compareTo(ENTER_GUARD) >= 0) {
-      again();
+      highlight.run();
     }
   }
 
@@ -112,6 +126,18 @@ public final class RoundSummaryViewModel {
                 cards.getFirst().deck(),
                 shell.count("count.card", cards.size())))
         .toList();
+  }
+
+  public ObservableBooleanValue againHighlighted() {
+    return highlight.on(AGAIN);
+  }
+
+  public ObservableBooleanValue changeMaterialsHighlighted() {
+    return highlight.on(CHANGE_MATERIALS);
+  }
+
+  public ObservableBooleanValue mainMenuHighlighted() {
+    return highlight.on(MAIN_MENU);
   }
 
   public ObservableStringValue modeTitle() {

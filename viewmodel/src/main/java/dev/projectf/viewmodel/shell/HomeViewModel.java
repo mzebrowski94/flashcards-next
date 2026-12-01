@@ -15,11 +15,15 @@ public final class HomeViewModel {
   private static final String NEW_SESSION_KEY = "1";
   private static final String RESUME_KEY = "2";
   private static final String EXIT_KEY = "3";
+  private static final int NEW_SESSION = 0;
+  private static final int RESUME = 1;
+  private static final int EXIT = 2;
 
   private final ShellViewModel shell;
   private final SessionSetupViewModel sessionSetup;
   private final LibraryChooser chooser;
   private final Path startFolder;
+  private final Highlight highlight;
 
   public HomeViewModel(
       ShellViewModel shell,
@@ -30,13 +34,29 @@ public final class HomeViewModel {
     this.sessionSetup = sessionSetup;
     this.chooser = chooser;
     this.startFolder = startFolder;
+    highlight =
+        new Highlight(
+            NEW_SESSION,
+            List.of(
+                new Highlight.Choice(this::newSession),
+                new Highlight.Choice(this::resume, () -> resumable() != null),
+                new Highlight.Choice(this::exit)));
+    shell
+        .screenProperty()
+        .subscribe(screen -> {
+          if (screen == Screen.HOME) {
+            highlight.reset();
+          }
+        });
   }
 
   public List<Shortcut> shortcuts() {
     return List.of(
         new Shortcut(List.of(NEW_SESSION_KEY), "home.newSession", this::newSession),
         new Shortcut(List.of(RESUME_KEY), "home.resume", this::resume),
-        new Shortcut(List.of(EXIT_KEY), "home.exit", this::exit));
+        new Shortcut(List.of(EXIT_KEY), "home.exit", this::exit),
+        highlight.arrows("Up", "Down"),
+        new Shortcut(List.of("Enter"), "highlight.run", highlight::run));
   }
 
   public void newSession() {
@@ -73,6 +93,18 @@ public final class HomeViewModel {
         shell.languageProperty(),
         shell.stored(),
         shell.screenProperty());
+  }
+
+  public ObservableBooleanValue newSessionHighlighted() {
+    return highlight.on(NEW_SESSION);
+  }
+
+  public ObservableBooleanValue resumeHighlighted() {
+    return highlight.on(RESUME);
+  }
+
+  public ObservableBooleanValue exitHighlighted() {
+    return highlight.on(EXIT);
   }
 
   public ObservableStringValue appName() {

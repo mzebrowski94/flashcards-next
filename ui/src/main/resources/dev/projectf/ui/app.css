@@ -137,6 +137,16 @@
 .button.menu-row:hover,
 .button.menu-row:focused { -fx-background-color: -color-accent-subtle; }
 
+/* A menu's Highlight: an accent ring outside the button, so the layout does not move. */
+.button:highlighted {
+  -fx-border-color: -color-accent-emphasis;
+  -fx-border-width: 2;
+  -fx-border-insets: -4;
+  -fx-border-radius: 10;
+}
+
+.button.menu-row:highlighted { -fx-border-radius: 14; }
+
 .menu-row .menu-label { -fx-font-size: 19px; -fx-font-weight: 600; }
 
 .ikonli-font-icon.icon-24 { -fx-icon-size: 24px; }

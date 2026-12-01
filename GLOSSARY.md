@@ -40,5 +40,8 @@ _Avoid_: hotkey, accelerator, key binding.
 **Shortcut overlay**: the panel, opened with `F1` or `?`, that lists the global Shortcuts and the current screen's.
 _Avoid_: help dialog, cheat sheet.
 
+**Highlight**: the one choice of a menu that `Enter` runs, moved between the enabled choices with the arrow keys.
+_Avoid_: focus, selection, cursor.
+
 **Zoom**: the size of a Round's question and answer text, in steps of 10 % from 70 % to 200 %; kept between runs.
 _Avoid_: font scale, magnification.

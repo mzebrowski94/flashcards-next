@@ -111,6 +111,25 @@ final class RememberedStateTest {
   }
 
   @Test
+  void theHomeHighlightStopsOnAnEnabledResumeAndEnterResumes() throws IOException {
+    Path library = Files.createDirectory(folders.resolve("notes"));
+    store.state =
+        StoredState.NONE.withSession(
+            new Session(library, List.of(Path.of("Java.md")), Mode.REVIEW, false, 20));
+    ShellViewModel shell = shell();
+    SessionSetupViewModel setup = setup(shell, library("Java.md"));
+    HomeViewModel home = home(shell, setup);
+
+    shell.press("Down", false);
+    String highlighted = HomeViewModelTest.highlighted(home);
+    shell.press("Enter", false);
+
+    assertThat(highlighted).isEqualTo("Resume session");
+    assertThat(shell.screenProperty().get()).isEqualTo(Screen.SESSION_SETUP);
+    assertThat(setup.libraryPath().get()).isEqualTo(library.toString());
+  }
+
+  @Test
   void resumeIsDisabledWithTheFolderWhenTheLibraryIsGone() {
     Path gone = folders.resolve("gone");
     store.state =

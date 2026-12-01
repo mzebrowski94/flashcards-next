@@ -101,12 +101,15 @@ public final class RoundSummaryView {
     again.getStyleClass().remove(Styles.FLAT);
     again.getStyleClass().add(Styles.ACCENT);
     again.setOnAction(event -> viewModel.again());
+    HighlightOutline.show(again, viewModel.againHighlighted());
     Button change = new KeyButton(viewModel.changeMaterialsKey(), viewModel.changeMaterialsText());
     change.setId("summary-change-materials");
     change.setOnAction(event -> viewModel.changeMaterials());
+    HighlightOutline.show(change, viewModel.changeMaterialsHighlighted());
     Button menu = new KeyButton(viewModel.mainMenuKey(), viewModel.mainMenuText());
     menu.setId("summary-main-menu");
     menu.setOnAction(event -> viewModel.mainMenu());
+    HighlightOutline.show(menu, viewModel.mainMenuHighlighted());
     HBox buttons = new HBox(22, again, change, menu);
     buttons.setAlignment(Pos.CENTER);
     return buttons;

@@ -10,6 +10,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 final class RoundViewModelTest {
@@ -195,11 +199,43 @@ final class RoundViewModelTest {
     assertThat(shell.screenTitle().get()).isEqualTo("Review");
 
     press("Space");
-    press("Left");
     press("Enter");
 
     assertThat(round.confirming().get()).isFalse();
     assertThat(shell.screenTitle().get()).isEqualTo("New session");
+  }
+
+  @Test
+  void theConfirmationHighlightStartsOnEndRoundAndTheArrowsStopAtTheEnds() {
+    start(Mode.REVIEW, MEMORY, LISTS);
+    press("Esc");
+    List<String> highlighted = new ArrayList<>(List.of(confirmationHighlight()));
+
+    for (String key : List.of("Left", "Left", "Right", "Right")) {
+      press(key);
+      highlighted.add(confirmationHighlight());
+    }
+
+    assertThat(highlighted)
+        .extracting(Function.identity())
+        .containsExactly("End round", "Cancel", "Cancel", "End round", "End round");
+  }
+
+  @Test
+  void enterOnAHighlightedCancelGoesOnWithTheRoundAndTheNextAskStartsOnEndRound() {
+    start(Mode.REVIEW, MEMORY, LISTS);
+    press("Esc");
+    press("Left");
+
+    press("Enter");
+
+    assertThat(round.confirming().get()).isFalse();
+    assertThat(shell.screenTitle().get()).isEqualTo("Review");
+    assertThat(round.position().get()).isEqualTo("Card 1 of 2");
+
+    press("Esc");
+
+    assertThat(confirmationHighlight()).isEqualTo("End round");
   }
 
   @Test
@@ -233,7 +269,10 @@ final class RoundViewModelTest {
 
     assertThat(shell.overlayHints().getValue())
         .extracting(ShortcutHint::keys, ShortcutHint::label)
-        .endsWith(tuple(List.of("Enter"), "End round"), tuple(List.of("Esc"), "Cancel"));
+        .endsWith(
+            tuple(List.of("Left", "Right"), "Move the highlight"),
+            tuple(List.of("Enter"), "Run the highlighted choice"),
+            tuple(List.of("Esc"), "Cancel"));
 
     shell.closeOverlay();
     press("Esc");
@@ -277,6 +316,15 @@ final class RoundViewModelTest {
     assertThat(seen)
         .extracting(Seen::position, Seen::question, Seen::answerShown)
         .containsExactly(tuple("Card 1 of 1", "What is a card?", false));
+  }
+
+  private String confirmationHighlight() {
+    return Stream.of(
+            Map.entry("Cancel", round.cancelHighlighted()),
+            Map.entry("End round", round.endHighlighted()))
+        .filter(choice -> choice.getValue().get())
+        .map(Map.Entry::getKey)
+        .collect(Collectors.joining(", "));
   }
 
   private void start(Mode mode, Card... cards) {

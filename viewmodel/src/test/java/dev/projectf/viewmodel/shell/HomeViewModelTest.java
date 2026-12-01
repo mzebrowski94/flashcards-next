@@ -9,9 +9,13 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -101,12 +105,68 @@ final class HomeViewModelTest {
   }
 
   @Test
+  void theHighlightStartsOnNewSessionSkipsADisabledResumeAndStopsAtTheEnds() {
+    HomeViewModel home = home(new FakeChooser(LIBRARY));
+    List<String> highlighted = new ArrayList<>(List.of(highlighted(home)));
+
+    for (String key : List.of("Down", "Down", "Up", "Up")) {
+      shell.press(key, false);
+      highlighted.add(highlighted(home));
+    }
+
+    assertThat(highlighted)
+        .extracting(Function.identity())
+        .containsExactly("New session", "Exit", "Exit", "New session", "New session");
+  }
+
+  @Test
+  void enterRunsTheHighlightedChoice() {
+    FakeChooser chooser = new FakeChooser(null);
+    home(chooser);
+
+    shell.press("Enter", false);
+    shell.press("Down", false);
+    shell.press("Enter", false);
+
+    assertThat(chooser.asked)
+        .extracting(Request::title)
+        .containsExactly("Choose a flashcard folder");
+    assertThat(quits.get()).isEqualTo(1);
+  }
+
+  @Test
+  void theHighlightIsBackOnNewSessionWhenHomeOpensAgain() {
+    HomeViewModel home = home(new FakeChooser(LIBRARY));
+    shell.press("Down", false);
+
+    shell.open(Screen.SESSION_SETUP);
+    shell.open(Screen.HOME);
+
+    assertThat(highlighted(home)).isEqualTo("New session");
+  }
+
+  @Test
   void theOverlayListsTheHomeShortcuts() {
     home(new FakeChooser(LIBRARY));
 
     assertThat(shell.overlayHints().getValue())
-        .extracting(ShortcutHint::label)
-        .endsWith("New session", "Resume session", "Exit");
+        .extracting(ShortcutHint::keys, ShortcutHint::label)
+        .endsWith(
+            tuple(List.of("1"), "New session"),
+            tuple(List.of("2"), "Resume session"),
+            tuple(List.of("3"), "Exit"),
+            tuple(List.of("Up", "Down"), "Move the highlight"),
+            tuple(List.of("Enter"), "Run the highlighted choice"));
+  }
+
+  static String highlighted(HomeViewModel home) {
+    return Stream.of(
+            Map.entry("New session", home.newSessionHighlighted()),
+            Map.entry("Resume session", home.resumeHighlighted()),
+            Map.entry("Exit", home.exitHighlighted()))
+        .filter(choice -> choice.getValue().get())
+        .map(Map.Entry::getKey)
+        .collect(Collectors.joining(", "));
   }
 
   private HomeViewModel home(LibraryChooser chooser) {

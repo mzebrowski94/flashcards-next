@@ -14,6 +14,8 @@ public final class KeyBadge extends Label {
     return switch (key) {
       case "Left" -> "←";
       case "Right" -> "→";
+      case "Up" -> "↑";
+      case "Down" -> "↓";
       default -> key;
     };
   }
