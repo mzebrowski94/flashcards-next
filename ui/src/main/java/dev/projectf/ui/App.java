@@ -23,8 +23,11 @@ import dev.projectf.viewmodel.shell.RoundSummaryViewModel;
 import dev.projectf.viewmodel.shell.RoundViewModel;
 import dev.projectf.viewmodel.shell.SessionSetupViewModel;
 import dev.projectf.viewmodel.shell.ShellViewModel;
+import dev.projectf.viewmodel.shell.StateStore;
+import dev.projectf.viewmodel.shell.WindowPlacement;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -32,6 +35,7 @@ import java.util.Random;
 import java.util.concurrent.Executors;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyDoubleProperty;
 import javafx.css.PseudoClass;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
@@ -41,6 +45,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
+import org.jspecify.annotations.Nullable;
 
 public final class App extends Application {
 
@@ -51,10 +56,30 @@ public final class App extends Application {
   private static final double MAX_SCREEN_SHARE = 0.85;
   private static final PseudoClass DARK = PseudoClass.getPseudoClass("dark");
 
+  private final StateStore store;
+  private @Nullable Stage stage;
+  private @Nullable ShellViewModel shell;
+  private Rectangle2D normalBounds = Rectangle2D.EMPTY;
+
+  public App() {
+    this(
+        new StateFile(
+            StateFile.location(
+                System.getProperty("os.name"),
+                System.getenv(),
+                Path.of(System.getProperty("user.home")))));
+  }
+
+  App(StateStore store) {
+    this.store = store;
+  }
+
   @Override
   public void start(Stage stage) {
     ShellViewModel viewModel =
-        new ShellViewModel(Locale.getDefault(), new FxSystemColourScheme(), Platform::exit);
+        new ShellViewModel(Locale.getDefault(), new FxSystemColourScheme(), Platform::exit, store);
+    this.stage = stage;
+    shell = viewModel;
     FxLibraryChooser chooser = new FxLibraryChooser(stage);
     RoundSummaryViewModel summary = new RoundSummaryViewModel(viewModel);
     RoundViewModel round = new RoundViewModel(viewModel, Clock.systemUTC(), summary);
@@ -114,8 +139,58 @@ public final class App extends Application {
     stage.setMinWidth(MIN_WIDTH);
     stage.setMinHeight(MIN_HEIGHT);
     stage.setScene(scene);
-    stage.centerOnScreen();
+    place(stage, viewModel.window());
     stage.show();
+  }
+
+  @Override
+  public void stop() {
+    if (stage != null && shell != null && !normalBounds.equals(Rectangle2D.EMPTY)) {
+      shell.rememberWindow(
+          new WindowPlacement(
+              normalBounds.getMinX(),
+              normalBounds.getMinY(),
+              normalBounds.getWidth(),
+              normalBounds.getHeight(),
+              stage.isMaximized()));
+    }
+  }
+
+  private void place(Stage stage, @Nullable WindowPlacement window) {
+    if (window == null || Screen.getScreensForRectangle(bounds(window)).isEmpty()) {
+      stage.centerOnScreen();
+    } else {
+      stage.setX(window.x());
+      stage.setY(window.y());
+    }
+    if (window != null) {
+      stage.setWidth(Math.max(MIN_WIDTH, window.width()));
+      stage.setHeight(Math.max(MIN_HEIGHT, window.height()));
+      stage.setMaximized(window.maximised());
+      normalBounds = bounds(window);
+    }
+    stage.setOnShown(event -> {
+      if (!stage.isMaximized()) {
+        normalBounds = bounds(stage);
+      }
+    });
+    for (ReadOnlyDoubleProperty edge :
+        List.of(
+            stage.xProperty(), stage.yProperty(), stage.widthProperty(), stage.heightProperty())) {
+      edge.subscribe(() -> {
+        if (!stage.isMaximized()) {
+          normalBounds = bounds(stage);
+        }
+      });
+    }
+  }
+
+  private static Rectangle2D bounds(WindowPlacement window) {
+    return new Rectangle2D(window.x(), window.y(), window.width(), window.height());
+  }
+
+  private static Rectangle2D bounds(Stage stage) {
+    return new Rectangle2D(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight());
   }
 
   private static String pressedKeys(KeyEvent event) {

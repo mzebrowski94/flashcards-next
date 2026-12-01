@@ -1,10 +1,14 @@
 package dev.projectf.viewmodel.shell;
 
+import dev.projectf.core.round.Mode;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import javafx.beans.property.ReadOnlyBooleanWrapper;
+import java.util.Objects;
+import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableStringValue;
+import org.jspecify.annotations.Nullable;
 
 public final class HomeViewModel {
 
@@ -16,7 +20,6 @@ public final class HomeViewModel {
   private final SessionSetupViewModel sessionSetup;
   private final LibraryChooser chooser;
   private final Path startFolder;
-  private final ReadOnlyBooleanWrapper resumeDisabled = new ReadOnlyBooleanWrapper(true);
 
   public HomeViewModel(
       ShellViewModel shell,
@@ -32,14 +35,21 @@ public final class HomeViewModel {
   public List<Shortcut> shortcuts() {
     return List.of(
         new Shortcut(List.of(NEW_SESSION_KEY), "home.newSession", this::newSession),
-        new Shortcut(List.of(RESUME_KEY), "home.resume", () -> {}),
+        new Shortcut(List.of(RESUME_KEY), "home.resume", this::resume),
         new Shortcut(List.of(EXIT_KEY), "home.exit", this::exit));
   }
 
   public void newSession() {
     chooser
-        .choose(shell.text("home.chooserTitle").get(), startFolder)
+        .choose(shell.text("home.chooserTitle").get(), chooserStart())
         .ifPresent(sessionSetup::open);
+  }
+
+  public void resume() {
+    Session session = resumable();
+    if (session != null) {
+      sessionSetup.resume(session);
+    }
   }
 
   public void exit() {
@@ -47,11 +57,22 @@ public final class HomeViewModel {
   }
 
   public ObservableBooleanValue resumeDisabled() {
-    return resumeDisabled.getReadOnlyProperty();
+    return Bindings.createBooleanBinding(
+        () -> resumable() == null, shell.stored(), shell.screenProperty());
   }
 
   public ObservableStringValue resumeReason() {
-    return shell.text("home.noSession");
+    return Bindings.createStringBinding(
+        () -> {
+          Session session = lastSession();
+          if (session == null) {
+            return shell.format("home.noSession");
+          }
+          return resumable() == null ? shell.format("home.folderGone", session.library()) : "";
+        },
+        shell.languageProperty(),
+        shell.stored(),
+        shell.screenProperty());
   }
 
   public ObservableStringValue appName() {
@@ -67,7 +88,24 @@ public final class HomeViewModel {
   }
 
   public ObservableStringValue lastSessionText() {
-    return shell.text("home.lastSession.none");
+    return Bindings.createStringBinding(
+        () -> {
+          Session session = lastSession();
+          if (session == null) {
+            return shell.format("home.lastSession.none");
+          }
+          if (resumable() == null) {
+            return shell.format("home.folderGone", session.library());
+          }
+          return shell.format(
+              "home.lastSession.text",
+              Objects.requireNonNullElse(session.library().getFileName(), session.library()),
+              session.library(),
+              shell.format(session.mode() == Mode.REVIEW ? "setup.review" : "setup.quiz"));
+        },
+        shell.languageProperty(),
+        shell.stored(),
+        shell.screenProperty());
   }
 
   public ObservableStringValue newSessionText() {
@@ -92,5 +130,22 @@ public final class HomeViewModel {
 
   public String exitKey() {
     return EXIT_KEY;
+  }
+
+  private @Nullable Session lastSession() {
+    return shell.stored().getValue().session();
+  }
+
+  private @Nullable Session resumable() {
+    Session session = lastSession();
+    return session != null && Files.isDirectory(session.library()) ? session : null;
+  }
+
+  private Path chooserStart() {
+    Session session = lastSession();
+    if (session == null) {
+      return startFolder;
+    }
+    return Objects.requireNonNullElse(session.library().getParent(), session.library());
   }
 }

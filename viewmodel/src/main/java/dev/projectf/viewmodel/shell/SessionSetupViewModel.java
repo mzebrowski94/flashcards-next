@@ -109,11 +109,22 @@ public final class SessionSetupViewModel {
   }
 
   public void open(Path chosen) {
+    openLibrary(chosen, Set.of());
+  }
+
+  public void resume(Session session) {
+    mode.set(session.mode());
+    shuffle.set(session.shuffle());
+    quizCount.set(String.valueOf(session.quizCount()));
+    openLibrary(session.library(), Set.copyOf(session.decks()));
+  }
+
+  private void openLibrary(Path chosen, Set<Path> keep) {
     library.set(chosen);
     tree.set(List.of());
     selectionChanged();
     shell.open(Screen.SESSION_SETUP);
-    scan(Set.of());
+    scan(keep);
   }
 
   public void changeFolder() {
@@ -171,14 +182,20 @@ public final class SessionSetupViewModel {
   }
 
   public void start() {
-    if (!startReason.get().isEmpty()) {
+    Path root = library.get();
+    if (!startReason.get().isEmpty() || root == null) {
       return;
     }
-    List<Card> cards =
-        tree.get().stream()
-            .flatMap(TreeRowViewModel::selectedDecks)
-            .flatMap(deck -> deck.cards().stream())
-            .toList();
+    List<TreeRowViewModel> decks =
+        tree.get().stream().flatMap(TreeRowViewModel::selectedDecks).toList();
+    List<Card> cards = decks.stream().flatMap(deck -> deck.cards().stream()).toList();
+    shell.rememberSession(
+        new Session(
+            root,
+            decks.stream().map(TreeRowViewModel::deckPath).filter(Objects::nonNull).toList(),
+            mode.get(),
+            shuffle.get(),
+            Integer.parseInt(quizCount.get().isEmpty() ? DEFAULT_QUIZ_COUNT : quizCount.get())));
     if (mode.get() == Mode.REVIEW) {
       boolean shuffled = shuffle.get();
       round.start(() -> Round.review(cards, shuffled, random));

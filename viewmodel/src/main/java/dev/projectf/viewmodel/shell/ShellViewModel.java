@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -19,10 +20,21 @@ import javafx.beans.value.ObservableStringValue;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableMap;
+import org.jspecify.annotations.Nullable;
 
 public final class ShellViewModel {
 
   private static final String BUNDLE = "dev.projectf.viewmodel.messages";
+  private static final StateStore NOTHING_STORED =
+      new StateStore() {
+        @Override
+        public StoredState load() {
+          return StoredState.NONE;
+        }
+
+        @Override
+        public void save(StoredState state) {}
+      };
 
   private final ReadOnlyObjectWrapper<Language> language = new ReadOnlyObjectWrapper<>();
   private final ReadOnlyObjectWrapper<ColourMode> colourMode = new ReadOnlyObjectWrapper<>();
@@ -37,10 +49,23 @@ public final class ShellViewModel {
   private final ObservableMap<Screen, String> titleKeys =
       FXCollections.observableMap(new EnumMap<>(Screen.class));
   private final Map<Screen, Runnable> backActions = new EnumMap<>(Screen.class);
+  private final StateStore store;
+  private final ReadOnlyObjectWrapper<StoredState> stored;
 
   public ShellViewModel(Locale systemLocale, SystemColourScheme systemColourScheme, Runnable quit) {
-    language.set(Language.of(systemLocale));
-    colourMode.set(systemColourScheme.colourMode());
+    this(systemLocale, systemColourScheme, quit, NOTHING_STORED);
+  }
+
+  public ShellViewModel(
+      Locale systemLocale, SystemColourScheme systemColourScheme, Runnable quit, StateStore store) {
+    this.store = store;
+    stored = new ReadOnlyObjectWrapper<>(store.load());
+    StoredState loaded = stored.get();
+    language.set(loaded.language() == null ? Language.of(systemLocale) : loaded.language());
+    colourMode.set(
+        loaded.colourMode() == null ? systemColourScheme.colourMode() : loaded.colourMode());
+    language.subscribe((previous, changed) -> remember(state -> state.withLanguage(changed)));
+    colourMode.subscribe((previous, changed) -> remember(state -> state.withColourMode(changed)));
     this.quit = quit;
     overlayShortcut =
         new Shortcut(List.of("F1", "?"), "shell.help", () -> overlayVisible.set(true));
@@ -136,6 +161,30 @@ public final class ShellViewModel {
     Screen dropped = null;
     while (!history.isEmpty() && dropped != reopened) {
       dropped = history.pop();
+    }
+  }
+
+  public @Nullable WindowPlacement window() {
+    return stored.get().window();
+  }
+
+  public void rememberWindow(WindowPlacement placement) {
+    remember(state -> state.withWindow(placement));
+  }
+
+  ObservableValue<StoredState> stored() {
+    return stored.getReadOnlyProperty();
+  }
+
+  void rememberSession(Session session) {
+    remember(state -> state.withSession(session));
+  }
+
+  private void remember(UnaryOperator<StoredState> change) {
+    StoredState changed = change.apply(stored.get());
+    if (!changed.equals(stored.get())) {
+      stored.set(changed);
+      store.save(changed);
     }
   }
 

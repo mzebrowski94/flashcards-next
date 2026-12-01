@@ -69,6 +69,7 @@ public final class HomeView {
         menuRow(Material2OutlinedAL.HISTORY, viewModel.resumeText(), viewModel.resumeKey());
     resume.setId("resume");
     resume.disableProperty().bind(viewModel.resumeDisabled());
+    resume.setOnAction(event -> viewModel.resume());
     StackPane resumeHolder = new StackPane(resume);
     Tooltip reason = new Tooltip();
     reason.textProperty().bind(viewModel.resumeReason());

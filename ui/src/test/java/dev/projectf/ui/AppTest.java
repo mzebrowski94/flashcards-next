@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import atlantafx.base.theme.NordDark;
 import atlantafx.base.theme.NordLight;
+import java.nio.file.Path;
 import javafx.application.Application;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -11,6 +12,7 @@ import javafx.scene.input.KeyCode;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.testfx.api.FxRobot;
 import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.framework.junit5.Start;
@@ -18,9 +20,11 @@ import org.testfx.framework.junit5.Start;
 @ExtendWith(ApplicationExtension.class)
 final class AppTest {
 
+  @TempDir Path stateDirectory;
+
   @Start
   void start(Stage stage) {
-    new App().start(stage);
+    new App(new StateFile(stateDirectory.resolve("state.properties"))).start(stage);
   }
 
   @Test
