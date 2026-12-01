@@ -32,3 +32,7 @@ Remember the user's state between runs and make Resume work.
 - "Change folder" already started in the parent of the open Library, which is the last Library the user picked; left as it was.
 
 Next: the Resume tooltip is installed with an empty text while Resume is enabled; check in the running app whether JavaFX shows an empty popup, and if so let the View install the tooltip only while a reason exists (needs a ViewModel `ObservableBooleanValue hasResumeReason` the View can bind to). Saving the window only in `Application.stop()` loses it when the JVM is killed; fine for now.
+
+## Comments
+
+- 2026-12-01, human: the Resume tooltip looks fine in the running app; the proposed `hasResumeReason` is not needed.

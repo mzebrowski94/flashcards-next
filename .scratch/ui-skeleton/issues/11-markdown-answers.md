@@ -32,3 +32,7 @@ The styled pieces are called spans, not "runs", because the glossary avoids "run
 
 Next: inline code is monospace in the accent colour with no background, because a `Text` cannot carry one; a `Label` per code span would give it a surface but would not wrap inside the span. Nobody has seen the rendering yet (AFK), so the human should check font sizes, list indent and the code block colours in both modes.
 
+
+## Comments
+
+- 2026-12-01, human: inline code in the accent colour without a background is fine for now; font sizes, list indent and code-block colours are fine in both colour modes. Larger or smaller text comes through the zoom in [13](13-round-finish-and-zoom.md).

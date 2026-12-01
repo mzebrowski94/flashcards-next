@@ -29,3 +29,7 @@ Build the screen a finished Round lands on.
 - `ui.shell.RoundSummaryView`: three stat tiles (Mode, Cards, Time), a "Decks covered" panel that scrolls, and a row of key buttons with "Again" / "New quiz" as the accent one. `KeyButton` (flat button with a `KeyBadge` and a label) is shared with `RoundView`.
 
 Next: the screen was never seen on screen (AFK). The human should finish a Round in both modes, both languages and both colour modes and check the tiles, the Decks list and the accent button. Open questions: `Enter` advances in a Round and also means "Again" on the summary, so one press too many past the last Card starts a new Round at once; should the summary ignore `Enter` for a moment, or drop it? Should the top-bar back button on the summary go to Home (as now, like `Esc`) or to Session setup? Should the Decks covered follow the tree order rather than the order the Round showed them? Ticket 10 can turn the `Supplier<Round>` that `SessionSetupViewModel` hands to `RoundViewModel.start` into the stored Session.
+
+## Comments
+
+- 2026-12-01, human, after finishing Rounds by hand: the summary ignores `Enter` briefly after it opens, the back button opens Session setup, and the Decks covered move up front, all in [12](12-round-summary-follow-ups.md); the Decks covered keep the order the Round showed them; arrow keys between the buttons in [14](14-arrow-keys-between-choices.md).

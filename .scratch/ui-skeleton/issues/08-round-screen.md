@@ -36,3 +36,7 @@ Facts later tickets depend on:
 - Ticket 11 replaces the `round-answer` label in `RoundView`.
 
 Next: the screen was never seen on screen (AFK). The human should go through a Round in both modes and both colour modes and check the answer edge, the scrolling of a long answer, the confirmation overlay (the top bar stays clickable under it; the back button then just asks again) and the arrow badges. Open questions: should the last Card's button say "Finish" instead of "Next card"? Should the `Space` badge read "Spacja" in Polish? Should a long question scroll with the answer rather than stay fixed above it?
+
+## Comments
+
+- 2026-12-01, human, after going through Rounds by hand: the last Card's button says "Finish" ([13](13-round-finish-and-zoom.md)); the `Space` badge stays "Space" in Polish; a long question stays fixed above the scrolling answer, as built. Follow-ups from the same test: zoom ([13](13-round-finish-and-zoom.md)), arrow keys in the end-round confirmation ([14](14-arrow-keys-between-choices.md)), selecting and copying card text ([16](16-select-and-copy-card-text.md)).

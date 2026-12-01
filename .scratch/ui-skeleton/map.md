@@ -15,10 +15,10 @@ A working end-to-end UI skeleton on `main`: from the Home screen the user picks 
   | Where | Keys |
   |---|---|
   | Global | `F1` or `?` shortcut overlay, `Ctrl+L` toggle language, `Ctrl+D` toggle light/dark mode, `Ctrl+Q` quit |
-  | Home | `1` New session, `2` Resume session, `3` Exit; `Esc` does nothing |
-  | Session setup | arrows move in the tree, `Space` toggles a node, `Ctrl+A` select all, `Ctrl+Shift+A` deselect all, `Tab` between panels, `1` Review, `2` Quiz, `Enter` or `Ctrl+Enter` Start, `Ctrl+O` change folder, `F5` rescan, `Esc` back to Home |
-  | Round | `Space`, `Enter` or `→` reveal the answer, then next card; `←` previous card (shown revealed); `Esc` end the Round after a confirmation (`Enter` yes, `Esc` cancel) |
-  | Round summary | `1`, `Enter` or `R` Again / New quiz, `2` Change materials, `3` or `Esc` Main menu |
+  | Home | `1` New session, `2` Resume session, `3` Exit, `↑`/`↓` move the highlight, `Enter` runs the highlighted choice; `Esc` does nothing |
+  | Session setup | `↑`/`↓` move in the tree, `Space` toggles a node, `→` to the mode panel and `←` back, in the mode panel `↑`/`↓` move and `Space` chooses a mode or flips Shuffle, `Ctrl+A` select all, `Ctrl+Shift+A` deselect all, `Tab` between panels, `1` Review, `2` Quiz, `Enter` or `Ctrl+Enter` Start, `Ctrl+O` change folder, `F5` rescan, `Esc` back to Home |
+  | Round | `Space`, `Enter` or `→` reveal the answer, then next card; `←` previous card (shown revealed); `-`/`+` zoom the question and answer; `Esc` end the Round after a confirmation (`←`/`→` move the highlight, `Enter` runs it, `Esc` cancels) |
+  | Round summary | `1`, `Enter` or `R` Again / New quiz (`Enter` ignored for half a second after opening), `2` Change materials, `3` or `Esc` Main menu, `←`/`→` move the highlight and `Enter` runs it; the back button opens Session setup |
 
 - **Testing.** AFK sessions cannot see the UI: ViewModel tests cover what a user sees; headless TestFX only where the View wiring itself is the risk. Fixtures are small synthetic `.md` files under `src/test/resources`. The human's samples in `temp/` are gitignored and stay local.
 - **State, not configuration.** `state.properties` in the per-user app data directory holds state; ADR 0001 and `Config-Key:` do not apply to it.
