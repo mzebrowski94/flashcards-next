@@ -1,0 +1,1 @@
+Notes without any card.

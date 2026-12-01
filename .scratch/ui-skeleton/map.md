@@ -29,6 +29,7 @@ A working end-to-end UI skeleton on `main`: from the Home screen the user picks 
 <!-- the index: one line per closed ticket, enough to judge relevance, then zoom the link for the detail the ticket holds -->
 
 - [Add Ikonli and commonmark-java dependencies](issues/01-add-ui-dependencies.md): Ikonli 12.4.0 (javafx + Material 2 pack) and commonmark 0.33.0 are on the `ui` classpath
+- [Library scan and provisional card parser](issues/06-library-scan-and-card-parser.md): `core` `LibraryScanner.fileTree(CardFormat.provisional(), locale).scan(root)` returns ordered Categories, Decks, Cards (each with Deck name and Category path) and the unreadable files
 
 ## Not yet specified
 
