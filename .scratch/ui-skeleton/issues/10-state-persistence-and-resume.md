@@ -1,6 +1,5 @@
 Type: task
-Status: blocked
-Session: 5f0f1225-4032-40bd-a3a5-6b8320553a67
+Status: ready-for-agent
 Blocked by: 05, 07
 
 # Persist state and Resume session
@@ -20,7 +19,3 @@ Remember the user's state between runs and make Resume work.
 
 - Tests show: a round trip of every stored value; a corrupt file giving defaults; Resume restoring a Session with a removed Deck dropped and a new Deck unselected; Resume disabled with each reason.
 - `CLAUDE.md` "Done" holds.
-
-## Comments
-
-- 2026-12-01, AFK runner: blocked. The AFK session ended (success, 1 turns) without a commit that resolves the ticket, so the runner blocked it. Its output is in .claude/worktrees/afk-ui-skeleton/target/afk/10-state-persistence-and-resume.json.
