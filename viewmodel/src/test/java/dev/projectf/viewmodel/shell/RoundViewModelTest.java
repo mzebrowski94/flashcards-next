@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import dev.projectf.core.library.Card;
 import dev.projectf.core.round.Mode;
 import dev.projectf.core.round.Round;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -21,7 +22,8 @@ final class RoundViewModelTest {
 
   private final ShellViewModel shell =
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, () -> {});
-  private final RoundViewModel round = new RoundViewModel(shell);
+  private final RoundViewModel round =
+      new RoundViewModel(shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell));
   private final List<Seen> seen = new ArrayList<>();
 
   @Test
@@ -211,7 +213,7 @@ final class RoundViewModelTest {
 
   private void start(Mode mode, Card... cards) {
     shell.open(Screen.SESSION_SETUP);
-    round.start(new Round(mode, List.of(cards)));
+    round.start(() -> new Round(mode, List.of(cards)));
   }
 
   private void press(String keys) {

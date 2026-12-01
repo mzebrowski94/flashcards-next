@@ -262,3 +262,7 @@
   -fx-border-color: rgba(255, 255, 255, 0.35);
   -fx-text-fill: white;
 }
+
+.stat-value { -fx-font-size: 28px; -fx-font-weight: bold; }
+
+.summary-decks .label { -fx-font-size: 16px; }

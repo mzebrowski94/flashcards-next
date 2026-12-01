@@ -36,6 +36,7 @@ A working end-to-end UI skeleton on `main`: from the Home screen the user picks 
 - [Home screen](issues/05-home-screen.md): `HomeViewModel` with the `LibraryChooser` port opens `SessionSetupViewModel.open(library)`; Resume disabled with its reason; `ShellView` takes the screen Views from `App`
 - [Session setup screen](issues/07-session-setup-screen.md): `SessionSetupViewModel` scans off the UI thread, keeps Deck selection by relative path on rescan, and starts a `core` `Round` (`Round.review` / `Round.quiz` with an injected `RandomGenerator`) on the placeholder `RoundViewModel`
 - [Round screen for Review and Quiz](issues/08-round-screen.md): `RoundViewModel` reveals then advances, `Left` shows the previous Card revealed, `Esc`/back ask before returning to Session setup, past the last answer opens `Screen.ROUND_SUMMARY`; `ShellViewModel.declareTitle`/`declareBack`
+- [Round summary screen](issues/09-round-summary.md): `RoundSummaryViewModel` shows mode, Card count, `mm:ss` from an injected `InstantSource` and Decks covered; `RoundViewModel.start(Supplier<Round>)` lets "Again" / "New quiz" draw the next Round; `ShellViewModel.open` of a screen in the history drops back to it
 
 ## Not yet specified
 

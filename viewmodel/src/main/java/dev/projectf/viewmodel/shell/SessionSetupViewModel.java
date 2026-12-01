@@ -179,10 +179,13 @@ public final class SessionSetupViewModel {
             .flatMap(TreeRowViewModel::selectedDecks)
             .flatMap(deck -> deck.cards().stream())
             .toList();
-    round.start(
-        mode.get() == Mode.REVIEW
-            ? Round.review(cards, shuffle.get(), random)
-            : Round.quiz(cards, Integer.parseInt(quizCount.get()), random));
+    if (mode.get() == Mode.REVIEW) {
+      boolean shuffled = shuffle.get();
+      round.start(() -> Round.review(cards, shuffled, random));
+    } else {
+      int count = Integer.parseInt(quizCount.get());
+      round.start(() -> Round.quiz(cards, count, random));
+    }
   }
 
   public ObservableStringValue libraryPath() {

@@ -2,6 +2,7 @@ package dev.projectf.ui;
 
 import static dev.projectf.viewmodel.shell.Screen.HOME;
 import static dev.projectf.viewmodel.shell.Screen.ROUND;
+import static dev.projectf.viewmodel.shell.Screen.ROUND_SUMMARY;
 import static dev.projectf.viewmodel.shell.Screen.SESSION_SETUP;
 
 import atlantafx.base.theme.NordDark;
@@ -12,15 +13,18 @@ import dev.projectf.ui.fx.FxLibraryChooser;
 import dev.projectf.ui.fx.FxSystemColourScheme;
 import dev.projectf.ui.fx.FxUiThread;
 import dev.projectf.ui.shell.HomeView;
+import dev.projectf.ui.shell.RoundSummaryView;
 import dev.projectf.ui.shell.RoundView;
 import dev.projectf.ui.shell.SessionSetupView;
 import dev.projectf.ui.shell.ShellView;
 import dev.projectf.viewmodel.shell.ColourMode;
 import dev.projectf.viewmodel.shell.HomeViewModel;
+import dev.projectf.viewmodel.shell.RoundSummaryViewModel;
 import dev.projectf.viewmodel.shell.RoundViewModel;
 import dev.projectf.viewmodel.shell.SessionSetupViewModel;
 import dev.projectf.viewmodel.shell.ShellViewModel;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -52,7 +56,8 @@ public final class App extends Application {
     ShellViewModel viewModel =
         new ShellViewModel(Locale.getDefault(), new FxSystemColourScheme(), Platform::exit);
     FxLibraryChooser chooser = new FxLibraryChooser(stage);
-    RoundViewModel round = new RoundViewModel(viewModel);
+    RoundSummaryViewModel summary = new RoundSummaryViewModel(viewModel);
+    RoundViewModel round = new RoundViewModel(viewModel, Clock.systemUTC(), summary);
     SessionSetupViewModel sessionSetup =
         new SessionSetupViewModel(
             viewModel,
@@ -76,7 +81,9 @@ public final class App extends Application {
                     SESSION_SETUP,
                     new SessionSetupView(sessionSetup).root(),
                     ROUND,
-                    new RoundView(round).root()))
+                    new RoundView(round).root(),
+                    ROUND_SUMMARY,
+                    new RoundSummaryView(summary).root()))
             .root();
     Rectangle2D screen = Screen.getPrimary().getVisualBounds();
     Scene scene =

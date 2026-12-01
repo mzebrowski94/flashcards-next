@@ -100,14 +100,14 @@ public final class RoundView {
   }
 
   private static Node controls(RoundViewModel viewModel) {
-    Button previous = keyButton(viewModel.previousKey(), viewModel.previousText());
+    Button previous = new KeyButton(viewModel.previousKey(), viewModel.previousText());
     previous.setId("round-previous");
     previous.disableProperty().bind(viewModel.previousDisabled());
     previous.setOnAction(event -> viewModel.previous());
-    Button next = keyButton(viewModel.nextKey(), viewModel.nextText());
+    Button next = new KeyButton(viewModel.nextKey(), viewModel.nextText());
     next.setId("round-next");
     next.setOnAction(event -> viewModel.next());
-    Button end = keyButton(viewModel.endKey(), viewModel.endText());
+    Button end = new KeyButton(viewModel.endKey(), viewModel.endText());
     end.setId("round-end");
     end.setOnAction(event -> viewModel.askToEnd());
     HBox controls = new HBox(22, previous, next, end);
@@ -116,12 +116,12 @@ public final class RoundView {
   }
 
   private static Node confirmation(RoundViewModel viewModel) {
-    Button end = keyButton(viewModel.confirmKey(), viewModel.endText());
+    Button end = new KeyButton(viewModel.confirmKey(), viewModel.endText());
     end.setId("round-confirm-end");
     end.getStyleClass().remove(Styles.FLAT);
     end.getStyleClass().add(Styles.ACCENT);
     end.setOnAction(event -> viewModel.end());
-    Button cancel = keyButton(viewModel.endKey(), viewModel.cancelText());
+    Button cancel = new KeyButton(viewModel.endKey(), viewModel.cancelText());
     cancel.setId("round-confirm-cancel");
     cancel.setOnAction(event -> viewModel.cancelEnd());
     HBox buttons = new HBox(10, cancel, end);
@@ -136,15 +136,6 @@ public final class RoundView {
     backdrop.visibleProperty().bind(viewModel.confirming());
     backdrop.setOnMouseClicked(event -> viewModel.cancelEnd());
     return backdrop;
-  }
-
-  private static Button keyButton(String key, ObservableStringValue text) {
-    HBox graphic = new HBox(8, new KeyBadge(key), label(text, "key-button-label"));
-    graphic.setAlignment(Pos.CENTER_LEFT);
-    Button button = new Button(null, graphic);
-    button.getStyleClass().add(Styles.FLAT);
-    button.accessibleTextProperty().bind(text);
-    return button;
   }
 
   private static void visible(Node node, ObservableBooleanValue shown) {

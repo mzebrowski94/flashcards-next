@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import dev.projectf.core.library.Library;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -30,7 +31,7 @@ final class HomeViewModelTest {
           Runnable::run,
           Runnable::run,
           new Random(1),
-          new RoundViewModel(shell));
+          new RoundViewModel(shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell)));
 
   @Test
   void cancellingTheChooserStaysOnHome() {

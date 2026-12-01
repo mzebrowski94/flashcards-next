@@ -3,7 +3,11 @@ package dev.projectf.viewmodel.shell;
 import dev.projectf.core.library.Card;
 import dev.projectf.core.round.Mode;
 import dev.projectf.core.round.Round;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.ObjectBinding;
@@ -24,42 +28,54 @@ public final class RoundViewModel {
   private static final Card NO_CARD = new Card("", "", "", List.of());
 
   private final ShellViewModel shell;
-  private final ReadOnlyObjectWrapper<List<Card>> cards = new ReadOnlyObjectWrapper<>(List.of());
+  private final InstantSource clock;
+  private final RoundSummaryViewModel summary;
+  private final ReadOnlyObjectWrapper<Round> round =
+      new ReadOnlyObjectWrapper<>(new Round(Mode.REVIEW, List.of()));
   private final ReadOnlyIntegerWrapper index = new ReadOnlyIntegerWrapper();
   private final ReadOnlyBooleanWrapper revealed = new ReadOnlyBooleanWrapper();
   private final ReadOnlyBooleanWrapper confirming = new ReadOnlyBooleanWrapper();
   private final ObjectBinding<Card> card;
+  private Supplier<Round> rounds = round::get;
+  private Instant startedAt = Instant.EPOCH;
 
-  public RoundViewModel(ShellViewModel shell) {
+  public RoundViewModel(ShellViewModel shell, InstantSource clock, RoundSummaryViewModel summary) {
     this.shell = shell;
+    this.clock = clock;
+    this.summary = summary;
     card =
         Bindings.createObjectBinding(
-            () -> cards.get().isEmpty() ? NO_CARD : cards.get().get(index.get()), cards, index);
+            () -> round.get().cards().isEmpty() ? NO_CARD : round.get().cards().get(index.get()),
+            round,
+            index);
     shell.declareShortcuts(Screen.ROUND, roundShortcuts());
     shell.declareBack(Screen.ROUND, this::askToEnd);
   }
 
-  public void start(Round round) {
+  public void start(Supplier<Round> session) {
+    rounds = session;
+    Round next = rounds.get();
     closeConfirmation();
     index.set(0);
     revealed.set(false);
-    cards.set(round.cards());
+    round.set(next);
     shell.declareTitle(
-        Screen.ROUND, round.mode() == Mode.REVIEW ? "screen.review.title" : "screen.quiz.title");
+        Screen.ROUND, next.mode() == Mode.REVIEW ? "screen.review.title" : "screen.quiz.title");
+    startedAt = clock.instant();
     shell.open(Screen.ROUND);
   }
 
   public void next() {
-    if (cards.get().isEmpty()) {
+    if (round.get().cards().isEmpty()) {
       return;
     }
     if (!revealed.get()) {
       revealed.set(true);
-    } else if (index.get() < cards.get().size() - 1) {
+    } else if (index.get() < round.get().cards().size() - 1) {
       revealed.set(false);
       index.set(index.get() + 1);
     } else {
-      shell.open(Screen.ROUND_SUMMARY);
+      summary.show(round.get(), Duration.between(startedAt, clock.instant()), () -> start(rounds));
     }
   }
 
@@ -90,27 +106,30 @@ public final class RoundViewModel {
 
   public ObservableStringValue position() {
     return Bindings.createStringBinding(
-        () -> shell.format("round.position", index.get() + 1, cards.get().size()),
+        () -> shell.format("round.position", index.get() + 1, round.get().cards().size()),
         shell.languageProperty(),
         index,
-        cards);
+        round);
   }
 
   public ObservableDoubleValue progress() {
     return Bindings.createDoubleBinding(
-        () -> cards.get().isEmpty() ? 0 : (index.get() + 1) / (double) cards.get().size(),
+        () ->
+            round.get().cards().isEmpty()
+                ? 0
+                : (index.get() + 1) / (double) round.get().cards().size(),
         index,
-        cards);
+        round);
   }
 
   public ObservableStringValue breadcrumb() {
-    return Bindings.createStringBinding(
-        () ->
-            String.join(
-                BREADCRUMB_SEPARATOR,
-                Stream.concat(card.get().categoryPath().stream(), Stream.of(card.get().deck()))
-                    .toList()),
-        card);
+    return Bindings.createStringBinding(() -> breadcrumb(card.get()), card);
+  }
+
+  static String breadcrumb(Card shown) {
+    return String.join(
+        BREADCRUMB_SEPARATOR,
+        Stream.concat(shown.categoryPath().stream(), Stream.of(shown.deck())).toList());
   }
 
   public ObservableStringValue question() {

@@ -124,12 +124,19 @@ public final class ShellViewModel {
     if (next == screen.get()) {
       return;
     }
-    if (next == Screen.HOME) {
-      history.clear();
+    if (next == Screen.HOME || history.contains(next)) {
+      dropHistoryDownTo(next);
     } else {
       history.push(screen.get());
     }
     screen.set(next);
+  }
+
+  private void dropHistoryDownTo(Screen reopened) {
+    Screen dropped = null;
+    while (!history.isEmpty() && dropped != reopened) {
+      dropped = history.pop();
+    }
   }
 
   public void quit() {

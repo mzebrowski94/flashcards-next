@@ -10,6 +10,7 @@ import dev.projectf.core.library.Library;
 import dev.projectf.core.library.LibraryScanner;
 import dev.projectf.core.library.UnreadableFile;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -33,7 +34,8 @@ final class SessionSetupViewModelTest {
 
   private final ShellViewModel shell =
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, () -> {});
-  private final RoundViewModel round = new RoundViewModel(shell);
+  private final RoundViewModel round =
+      new RoundViewModel(shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell));
   private final FakeScanner scanner = new FakeScanner();
   private final List<Runnable> pendingScans = new ArrayList<>();
   private @Nullable Path chosenFolder;
@@ -193,6 +195,68 @@ final class SessionSetupViewModelTest {
         .hasSize(3)
         .doesNotHaveDuplicates()
         .isSubsetOf(TREE_ORDER);
+  }
+
+  @Test
+  void againOnTheSummaryGoesThroughTheSameCardsReshuffled() {
+    setup.open(ROOT);
+    shell.press("Ctrl+A", false);
+    setup.shuffle().set(true);
+    shell.press("Enter", false);
+    List<String> first = roundQuestions();
+
+    shell.press("1", false);
+
+    assertThat(roundQuestions())
+        .extracting(Function.identity())
+        .containsExactlyInAnyOrderElementsOf(first)
+        .isNotEqualTo(first);
+  }
+
+  @Test
+  void againOnTheSummaryKeepsTheOrderWithoutShuffle() {
+    setup.open(ROOT);
+    shell.press("Ctrl+A", false);
+    shell.press("Enter", false);
+    roundQuestions();
+
+    shell.press("R", false);
+
+    assertThat(roundQuestions())
+        .extracting(Function.identity())
+        .containsExactlyElementsOf(TREE_ORDER);
+  }
+
+  @Test
+  void newQuizOnTheSummaryDrawsANewSetOfTheSameSize() {
+    setup.open(ROOT);
+    shell.press("Ctrl+A", false);
+    shell.press("2", false);
+    setup.quizCount().set("2");
+    shell.press("Enter", false);
+    List<String> first = roundQuestions();
+
+    shell.press("Enter", false);
+
+    assertThat(roundQuestions())
+        .extracting(Function.identity())
+        .hasSize(2)
+        .doesNotHaveDuplicates()
+        .isSubsetOf(TREE_ORDER)
+        .isNotEqualTo(first);
+  }
+
+  @Test
+  void changeMaterialsOnTheSummaryKeepsTheSelection() {
+    setup.open(ROOT);
+    row("Collections").toggle();
+    shell.press("Enter", false);
+    roundQuestions();
+
+    shell.press("2", false);
+
+    assertThat(shell.screenTitle().get()).isEqualTo("New session");
+    assertThat(setup.summary().get()).isEqualTo("1 deck selected · 2 cards");
   }
 
   @Test
