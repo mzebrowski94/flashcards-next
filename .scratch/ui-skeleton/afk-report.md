@@ -35,3 +35,10 @@
 | 12-round-summary-follow-ups | done | 15fcd7c | 1.23 | 30 |  |
 | 13-round-finish-and-zoom | done | ccf730b | 2.23 | 43 |  |
 | 14-arrow-keys-between-choices | done | 7d44324 | 1.93 | 39 |  |
+
+## 2026-12-01 22:05
+
+| Ticket | Outcome | Commit | Cost (USD) | Turns | Note |
+|---|---|---|---|---|---|
+| 15-session-setup-by-keyboard | interrupted | - | 0.64 | 11 | usage limit (You've hit your 5-hour limit · resets 12:20am (Europe/Warsaw)); resume with a rerun |
+| 16-select-and-copy-card-text | not started | - | - | - | usage limit; work it with a rerun |
