@@ -1,5 +1,6 @@
 Type: task
-Status: ready-for-agent
+Status: blocked
+Session: 15de38d8-61ab-41db-a002-58a61cbc5865
 Blocked by: 07
 
 # Round screen for Review and Quiz
@@ -19,3 +20,8 @@ Build the screen where the user goes through a Round's Cards.
 
 - ViewModel tests show: the reveal-then-next sequence, going back showing the answer, nothing happening on `←` at the first Card, position and breadcrumb following the Card, the confirmation, and the summary after the last Card.
 - `CLAUDE.md` "Done" holds.
+
+## Comments
+
+- 2026-12-01, AFK runner: blocked. The AFK session ended (success, 24 turns) without a commit that resolves the ticket, so the runner blocked it. Its output is in .claude/worktrees/afk-ui-skeleton/target/afk/08-round-screen.json.
+- 2026-12-01, AFK runner: the diff is in the stash "afk blocked: .scratch/ui-skeleton/issues/08-round-screen.md".
