@@ -26,4 +26,5 @@ The human wants tickets of one effort worked while they are away. Check the inpu
    git worktree remove .claude/worktrees/afk-<effort>
    git branch -d afk/<effort>
    ```
+   When the run stopped at the usage limit (a ticket `interrupted`, the rest `not started`), say so first with the reset time from its note, and that the same request rerun after the reset resumes the interrupted ticket, its diff included, before the rest; the branch is not ready to merge until then.
    When a blocked ticket's diff went to a stash, add `git stash list` to find `afk blocked: <ticket path>`; the stash outlives the worktree. Say that `--ff-only` fails when `main` has moved since the run started, and that the worktree goes only after the merge.

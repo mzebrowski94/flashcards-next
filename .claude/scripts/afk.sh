@@ -11,7 +11,10 @@
 # A ticket left claimed with a Session: line was interrupted: it is resumed
 # first, in its own session, its uncommitted diff included. A ticket whose
 # session ends without resolving it is blocked here: its diff goes to a stash
-# outside .scratch/, the reason to its ## Comments.
+# outside .scratch/, the reason to its ## Comments. A session stopped by the
+# account's usage limit is interrupted, not blocked: its ticket stays claimed,
+# diff in place, the rest of the queue is not started, and the run exits 3
+# after its report, so a rerun after the reset resumes it.
 set -u
 
 max_turns=150
@@ -56,6 +59,7 @@ trap 'rm -rf "$lock"' EXIT
 mkdir -p target/afk
 msg=target/afk/commit-msg.txt
 rows=()
+limit=''
 
 # The value of the "<key>: " line $2 in the header of ticket $1 (above its first heading).
 field() {
@@ -80,6 +84,19 @@ comment() {
 # The scalar value of top-level key $1 in the claude -p JSON result file $2.
 json_field() {
   grep -o "\"$1\":[^,}]*" "$2" 2>/dev/null | head -n 1 | sed -e "s/^\"$1\"://" -e 's/^"//' -e 's/"$//'
+}
+
+# The usage-limit text in the claude -p JSON result file $1 ("You've hit your
+# 5-hour limit · resets ..."), or "API error 429" when only the status shows
+# it. Fails when the session did not stop at a limit: then it ends with
+# subtype success all the same.
+usage_limit() {
+  local text
+  text=$(grep -o '"result":"[^"]*hit your [^"]*limit[^"]*"' "$1" 2>/dev/null | head -n 1)
+  [[ -n $text || $(json_field api_error_status "$1") == 429 ]] || return 1
+  text=${text#'"result":"'}
+  text=${text%'"'}
+  echo "${text:-API error 429}" | tr '|' '/'
 }
 
 ticket_of() {
@@ -166,6 +183,12 @@ work() {
     return
   fi
 
+  if [[ $status != blocked ]] && limit=$(usage_limit "$out"); then
+    rows+=("| $name | interrupted | - | ${cost:--} | ${turns:--} | usage limit ($limit); resume with a rerun |")
+    echo "afk: $name interrupted: $limit"
+    return
+  fi
+
   if [[ $status == blocked ]]; then
     why='The AFK session blocked the ticket but did not commit it.'
     note='reason in ## Comments'
@@ -205,7 +228,12 @@ else
 fi
 
 for t in "${queue[@]}"; do
-  work "$t"
+  if [[ -z $limit ]]; then
+    work "$t"
+  else
+    t=${t##*/}
+    rows+=("| ${t%.md} | not started | - | - | - | usage limit; work it with a rerun |")
+  fi
 done
 
 (( ${#rows[@]} )) || rows=('| - | nothing to work | - | - | - | - |')
@@ -217,6 +245,10 @@ for r in "${rows[@]}"; do
     *'| skipped |'*) skipped_count=$((skipped_count + 1)) ;;
   esac
 done
+stopped=''
+if [[ -n $limit ]]; then
+  stopped=" It stopped at the usage limit ($limit); a rerun after the reset resumes the interrupted ticket and works the tickets not started."
+fi
 report=$dir/afk-report.md
 [[ -f $report ]] || printf '# AFK runs of %s\n' "$effort" >"$report"
 {
@@ -227,7 +259,11 @@ report=$dir/afk-report.md
 } >>"$report"
 commit "docs: record an AFK run of $effort
 
-The run ended with $done_count tickets done, $blocked_count blocked and $skipped_count skipped.
+The run ended with $done_count tickets done, $blocked_count blocked and $skipped_count skipped.$stopped
 
 Refs: $dir/map.md" "$report"
 echo "afk: $done_count done, $blocked_count blocked, $skipped_count skipped; report in $wt/$report on $branch"
+if [[ -n $limit ]]; then
+  echo "afk: stopped at the usage limit ($limit); rerun after the reset to resume" >&2
+  exit 3
+fi
