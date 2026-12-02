@@ -45,3 +45,6 @@ _Avoid_: focus, selection, cursor.
 
 **Zoom**: the size of a Round's question and answer text, in steps of 10 % from 70 % to 200 %; kept between runs.
 _Avoid_: font scale, magnification.
+
+**Text selection**: the characters of a Round's question or answer that the user marked with the mouse, which `Ctrl+C` copies as plain text.
+_Avoid_: highlight, marked text.

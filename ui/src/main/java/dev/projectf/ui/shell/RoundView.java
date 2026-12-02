@@ -2,6 +2,7 @@ package dev.projectf.ui.shell;
 
 import atlantafx.base.theme.Styles;
 import dev.projectf.viewmodel.shell.RoundViewModel;
+import java.util.List;
 import java.util.Locale;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableBooleanValue;
@@ -22,26 +23,31 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 
 public final class RoundView {
 
   private static final double COLUMN_MAX_WIDTH = 1000;
+  private static final double QUESTION_SIZE = 24;
 
   private final StackPane root = new StackPane();
 
   public RoundView(RoundViewModel viewModel) {
+    TextSelection selection = new TextSelection();
     VBox column =
         new VBox(
             16,
             meta(viewModel),
             progress(viewModel),
-            questionCard(viewModel),
-            answer(viewModel),
+            questionCard(viewModel, selection),
+            answer(viewModel, selection),
             controls(viewModel));
     column.setMaxWidth(COLUMN_MAX_WIDTH);
     column.setPadding(new Insets(20, 22, 22, 22));
     root.getChildren().addAll(column, confirmation(viewModel));
     root.getStyleClass().add("content");
+    selection.copyWithShortcut(root);
   }
 
   public Parent root() {
@@ -68,17 +74,34 @@ public final class RoundView {
     return bar;
   }
 
-  private static Node questionCard(RoundViewModel viewModel) {
-    Label question = label(viewModel.question(), "round-question");
-    question.setId("round-question");
-    question.setWrapText(true);
-    VBox card = new VBox(question);
+  private static Node questionCard(RoundViewModel viewModel, TextSelection selection) {
+    ObservableStringValue text = viewModel.question();
+    ObservableDoubleValue scale = viewModel.zoomScale();
+    BorderPane card = new BorderPane();
     card.getStyleClass().add("panel");
-    zoom(card, viewModel);
+    card.centerProperty()
+        .bind(
+            Bindings.createObjectBinding(
+                () -> {
+                  selection.clear();
+                  return question(text.get(), scale.get(), selection);
+                },
+                text,
+                scale));
     return card;
   }
 
-  private static Node answer(RoundViewModel viewModel) {
+  private static Node question(String text, double scale, TextSelection selection) {
+    Text question = new Text(text);
+    question.setId("round-question");
+    question.getStyleClass().add("round-question");
+    question.setStyle(String.format(Locale.ROOT, "-fx-font-size: %.1fpx;", QUESTION_SIZE * scale));
+    SelectableFlow flow = new SelectableFlow(new TextFlow(question));
+    selection.attach(flow, PlainText.of(text), List.of(flow));
+    return flow;
+  }
+
+  private static Node answer(RoundViewModel viewModel, TextSelection selection) {
     ObservableStringValue markdown = viewModel.answer();
     ObservableDoubleValue scale = viewModel.zoomScale();
     BorderPane answer = new BorderPane();
@@ -87,7 +110,12 @@ public final class RoundView {
         .centerProperty()
         .bind(
             Bindings.createObjectBinding(
-                () -> new AnswerText(markdown.get(), scale.get()), markdown, scale));
+                () -> {
+                  selection.clear();
+                  return new AnswerText(markdown.get(), scale.get(), selection);
+                },
+                markdown,
+                scale));
     visible(answer, viewModel.revealed());
     zoom(answer, viewModel);
     HBox hint =

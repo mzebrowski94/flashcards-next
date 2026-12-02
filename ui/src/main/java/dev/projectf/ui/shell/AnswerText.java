@@ -2,6 +2,8 @@ package dev.projectf.ui.shell;
 
 import dev.projectf.ui.shell.AnswerBlock.Kind;
 import dev.projectf.ui.shell.AnswerBlock.Span;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -19,15 +21,21 @@ final class AnswerText extends VBox {
   private static final double TEXT_SIZE = 17;
   private static final double CODE_SIZE = 15;
 
-  AnswerText(String markdown, double scale) {
+  AnswerText(String markdown, double scale, TextSelection selection) {
     super(10);
-    for (AnswerBlock block : AnswerMarkdown.blocks(markdown)) {
-      getChildren().add(row(block, scale));
+    List<AnswerBlock> blocks = AnswerMarkdown.blocks(markdown);
+    List<SelectableFlow> flows = new ArrayList<>();
+    for (AnswerBlock block : blocks) {
+      SelectableFlow flow = new SelectableFlow(flow(block, scale));
+      flows.add(flow);
+      getChildren().add(row(block, flow));
     }
+    PlainText text = PlainText.of(blocks);
+    selection.attach(this, text, flows);
   }
 
-  private static Node row(AnswerBlock block, double scale) {
-    Node body = block.kind() == Kind.CODE ? codeBlock(block, scale) : flow(block, scale);
+  private static Node row(AnswerBlock block, SelectableFlow flow) {
+    Node body = block.kind() == Kind.CODE ? codeBlock(flow) : flow;
     if (block.depth() == 0) {
       return body;
     }
@@ -50,8 +58,7 @@ final class AnswerText extends VBox {
     return flow;
   }
 
-  private static Node codeBlock(AnswerBlock block, double scale) {
-    TextFlow flow = flow(block, scale);
+  private static Node codeBlock(SelectableFlow flow) {
     VBox box = new VBox(flow);
     box.getStyleClass().add("answer-code-block");
     return box;

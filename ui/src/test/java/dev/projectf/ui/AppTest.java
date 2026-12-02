@@ -10,15 +10,23 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import javafx.application.Application;
+import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
+import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
+import javafx.scene.text.TextFlow;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,7 +45,9 @@ final class AppTest {
   void start(Stage stage) throws IOException {
     Path library = stateDirectory.resolve("library");
     Files.createDirectories(library.resolve("Java"));
-    Files.writeString(library.resolve("Java/Collections.md"), "1. **What is a List?**\nOrdered.\n");
+    Files.writeString(
+        library.resolve("Java/Collections.md"),
+        "1. **What is a List?**\nAn **ordered** collection:\n\n- by index\n- with duplicates\n");
     Files.writeString(library.resolve("Mixed.md"), "1. **What is a Set?**\nUnique.\n");
     Properties state = new Properties();
     state.setProperty("session.library", library.toString());
@@ -155,6 +165,41 @@ final class AppTest {
     assertThat(tree.isFocused()).isTrue();
     assertThat(focusedRow(tree).name()).isEqualTo("Collections");
     assertThat(tree.getExpandedItemCount()).isEqualTo(3);
+  }
+
+  @Test
+  void draggingOverTheAnswerAndCtrlCCopiesItsPlainText(FxRobot robot)
+      throws TimeoutException, InterruptedException, ExecutionException {
+    openSessionSetup(robot);
+    robot.press(KeyCode.CONTROL).type(KeyCode.A).release(KeyCode.CONTROL);
+    robot.type(KeyCode.ENTER);
+    robot.type(KeyCode.SPACE);
+    List<Bounds> rows =
+        robot.lookup(".answer-flow").queryAllAs(TextFlow.class).stream()
+            .map(flow -> flow.localToScreen(flow.getLayoutBounds()))
+            .sorted(Comparator.comparingDouble(Bounds::getMinY))
+            .toList();
+    Bounds first = rows.getFirst();
+    Bounds last = rows.getLast();
+
+    robot
+        .drag(new Point2D(first.getMinX() + 1, first.getMinY() + 4), MouseButton.PRIMARY)
+        .moveTo(new Point2D(last.getMaxX() - 1, last.getMaxY() - 4))
+        .drop();
+    robot.press(KeyCode.CONTROL).type(KeyCode.C).release(KeyCode.CONTROL);
+
+    assertThat(rows).hasSize(3);
+    assertThat(
+            WaitForAsyncUtils.asyncFx(() -> Clipboard.getSystemClipboard().getString())
+                .get(5, TimeUnit.SECONDS))
+        .isEqualTo("An ordered collection:\n• by index\n• with duplicates");
+    assertThat(
+            robot
+                .from(robot.lookup("#round-answer").queryAll())
+                .lookup(".text-selection")
+                .queryAllAs(javafx.scene.shape.Path.class))
+        .extracting(path -> path.getElements().isEmpty())
+        .containsExactly(false, false, false);
   }
 
   private static TreeView<TreeRowViewModel> openSessionSetup(FxRobot robot)

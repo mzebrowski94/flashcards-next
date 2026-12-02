@@ -249,9 +249,12 @@
 
 .round-progress > .track { -fx-background-color: -color-border-muted; }
 
-/* The Round zoom sets an em font size on the question card and the answer: their labels size in em of the root 15px.
-   Text nodes resolve em against the root, not the zoomed parent, so AnswerText sizes the answer spans itself. */
-.round-question { -fx-font-size: 1.6em; -fx-font-weight: 600; }
+/* The Round zoom sets an em font size on the answer: its labels size in em of the root 15px.
+   Text nodes resolve em against the root, not the zoomed parent, so RoundView sizes the question
+   (24px at 100 %) and AnswerText the answer spans themselves. */
+.round-question { -fx-font-weight: 600; -fx-fill: -color-fg-default; }
+
+.text-selection { -fx-fill: -color-accent-subtle; -fx-stroke: transparent; }
 
 .scroll-pane.round-scroll,
 .scroll-pane.round-scroll > .viewport { -fx-background-color: transparent; -fx-background: transparent; }
