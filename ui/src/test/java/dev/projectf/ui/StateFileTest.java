@@ -33,7 +33,9 @@ final class StateFileTest {
                 List.of(Path.of("Java", "Memory.md"), Path.of("Mixed.md")),
                 Mode.QUIZ,
                 true,
-                37),
+                37,
+                true,
+                12),
             130);
     StateFile file = new StateFile(directory.resolve("Flashcards").resolve("state.properties"));
 
@@ -41,6 +43,25 @@ final class StateFileTest {
 
     assertThat(new StateFile(directory.resolve("Flashcards").resolve("state.properties")).load())
         .isEqualTo(state);
+  }
+
+  @Test
+  void aFileWrittenBeforeHintsKeepsItsSessionWithHintsOffAndFourWords() throws IOException {
+    Path path = directory.resolve("state.properties");
+    Files.writeString(
+        path,
+        """
+        session.library=notes
+        session.deck.0=Java.md
+        session.mode=QUIZ
+        session.shuffle=true
+        session.quizCount=7
+        """);
+
+    assertThat(new StateFile(path).load().session())
+        .isEqualTo(
+            new Session(
+                Path.of("notes"), List.of(Path.of("Java.md")), Mode.QUIZ, true, 7, false, 4));
   }
 
   @Test

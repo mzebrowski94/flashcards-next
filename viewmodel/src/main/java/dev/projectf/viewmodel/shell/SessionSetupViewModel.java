@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.function.IntFunction;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -39,6 +40,10 @@ public final class SessionSetupViewModel {
   private static final String TO_MODES_KEY = "Right";
   private static final String TO_TREE_KEY = "Left";
   private static final int QUIZ_COUNT_CHOICE = 3;
+  private static final int HINTS_CHOICE = 4;
+  private static final int HINT_WORDS_CHOICE = 5;
+  private static final int START_CHOICE = 6;
+  private static final int MAX_HINT_WORDS = 20;
   private static final List<Integer> QUIZ_PRESETS = List.of(10, 20, 50);
   private static final String DEFAULT_QUIZ_COUNT = "20";
 
@@ -60,6 +65,9 @@ public final class SessionSetupViewModel {
   private final ReadOnlyObjectWrapper<Mode> mode = new ReadOnlyObjectWrapper<>(Mode.REVIEW);
   private final BooleanProperty shuffle = new SimpleBooleanProperty();
   private final StringProperty quizCount = new SimpleStringProperty(DEFAULT_QUIZ_COUNT);
+  private final BooleanProperty hints = new SimpleBooleanProperty();
+  private final StringProperty hintWords =
+      new SimpleStringProperty(String.valueOf(Session.DEFAULT_HINT_WORDS));
   private final ObservableStringValue startReason;
   private final BooleanProperty modePanel = new SimpleBooleanProperty();
   private final Highlight modeChoices;
@@ -107,6 +115,8 @@ public final class SessionSetupViewModel {
                 new Highlight.Choice(() -> shuffle.set(!shuffle.get())),
                 new Highlight.Choice(this::chooseQuiz),
                 new Highlight.Choice(() -> {}),
+                new Highlight.Choice(() -> hints.set(!hints.get())),
+                new Highlight.Choice(() -> {}, hints::get),
                 new Highlight.Choice(this::start, () -> startReason.get().isEmpty())));
   }
 
@@ -138,6 +148,8 @@ public final class SessionSetupViewModel {
     mode.set(session.mode());
     shuffle.set(session.shuffle());
     quizCount.set(String.valueOf(session.quizCount()));
+    hints.set(session.hints());
+    hintWords.set(String.valueOf(session.hintWords()));
     openLibrary(session.library(), Set.copyOf(session.decks()));
   }
 
@@ -196,13 +208,14 @@ public final class SessionSetupViewModel {
   }
 
   public String quizCountAfterTyping(String typed) {
-    if (typed.isEmpty()) {
-      return typed;
-    }
-    if (!typed.chars().allMatch(Character::isDigit) || typed.length() > 9) {
-      return quizCount.get();
-    }
-    return clampedQuizCount(Integer.parseInt(typed));
+    return numberAfterTyping(typed, quizCount.get(), this::clampedQuizCount);
+  }
+
+  public String hintWordsAfterTyping(String typed) {
+    return numberAfterTyping(
+        typed,
+        hintWords.get(),
+        count -> String.valueOf(Math.max(1, Math.min(count, MAX_HINT_WORDS))));
   }
 
   public void start() {
@@ -219,7 +232,11 @@ public final class SessionSetupViewModel {
             decks.stream().map(TreeRowViewModel::deckPath).filter(Objects::nonNull).toList(),
             mode.get(),
             shuffle.get(),
-            Integer.parseInt(quizCount.get().isEmpty() ? DEFAULT_QUIZ_COUNT : quizCount.get())));
+            Integer.parseInt(quizCount.get().isEmpty() ? DEFAULT_QUIZ_COUNT : quizCount.get()),
+            hints.get(),
+            hintWords.get().isEmpty()
+                ? Session.DEFAULT_HINT_WORDS
+                : Integer.parseInt(hintWords.get())));
     if (mode.get() == Mode.REVIEW) {
       boolean shuffled = shuffle.get();
       round.start(() -> Round.review(cards, shuffled, random));
@@ -295,8 +312,16 @@ public final class SessionSetupViewModel {
     return highlighted(QUIZ_COUNT_CHOICE);
   }
 
+  public ObservableBooleanValue hintsHighlighted() {
+    return highlighted(HINTS_CHOICE);
+  }
+
+  public ObservableBooleanValue hintWordsHighlighted() {
+    return highlighted(HINT_WORDS_CHOICE);
+  }
+
   public ObservableBooleanValue startHighlighted() {
-    return highlighted(QUIZ_COUNT_CHOICE + 1);
+    return highlighted(START_CHOICE);
   }
 
   public BooleanProperty shuffle() {
@@ -305,6 +330,18 @@ public final class SessionSetupViewModel {
 
   public StringProperty quizCount() {
     return quizCount;
+  }
+
+  public BooleanProperty hints() {
+    return hints;
+  }
+
+  public StringProperty hintWords() {
+    return hintWords;
+  }
+
+  public ObservableBooleanValue hintWordsDisabled() {
+    return hints.not();
   }
 
   public List<Integer> quizPresets() {
@@ -394,6 +431,18 @@ public final class SessionSetupViewModel {
     return shell.text("setup.or");
   }
 
+  public ObservableStringValue optionsTitle() {
+    return shell.text("setup.options");
+  }
+
+  public ObservableStringValue hintsText() {
+    return shell.text("setup.hints");
+  }
+
+  public ObservableStringValue hintWordsText() {
+    return shell.text("setup.hintWords");
+  }
+
   public ObservableStringValue startText() {
     return shell.text("setup.start");
   }
@@ -480,6 +529,16 @@ public final class SessionSetupViewModel {
 
   private ObservableBooleanValue highlighted(int choice) {
     return modePanel.and(modeChoices.on(choice));
+  }
+
+  private static String numberAfterTyping(String typed, String shown, IntFunction<String> clamped) {
+    if (typed.isEmpty()) {
+      return typed;
+    }
+    if (!typed.chars().allMatch(Character::isDigit) || typed.length() > 9) {
+      return shown;
+    }
+    return clamped.apply(Integer.parseInt(typed));
   }
 
   private String clampedQuizCount(int count) {

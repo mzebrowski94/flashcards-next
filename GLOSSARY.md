@@ -48,3 +48,6 @@ _Avoid_: font scale, magnification.
 
 **Text selection**: the characters of a Round's question or answer that the user marked with the mouse, which `Ctrl+C` copies as plain text.
 _Avoid_: highlight, marked text.
+
+**Hint**: the first words of each paragraph and list item of a Card's answer, shown before the whole answer when the Session has Hints on; the Session sets how many words.
+_Avoid_: preview, teaser, partial answer.

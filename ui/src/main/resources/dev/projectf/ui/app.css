@@ -313,7 +313,7 @@
   -fx-background-color: -app-highlight-ring, -app-surface, -color-accent-subtle;
 }
 
-.shuffle-row:highlighted,
+.option-row:highlighted,
 .button.mode-header:highlighted {
   -fx-background-color: -app-highlight-ring, -app-surface;
   -fx-background-insets: -3, -2;

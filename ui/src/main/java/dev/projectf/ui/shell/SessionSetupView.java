@@ -5,7 +5,10 @@ import atlantafx.base.theme.Styles;
 import dev.projectf.viewmodel.shell.SessionSetupViewModel;
 import dev.projectf.viewmodel.shell.TreeRowViewModel;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.StringProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableStringValue;
 import javafx.geometry.Insets;
@@ -36,7 +39,7 @@ public final class SessionSetupView {
 
   private static final double MODE_PANEL_WIDTH = 400;
   private static final double MODE_PANEL_MIN_WIDTH = 380;
-  private static final double QUIZ_FIELD_WIDTH = 70;
+  private static final double NUMBER_FIELD_WIDTH = 70;
   private static final String CHOSEN_CARD =
       "-fx-border-color: -color-accent-emphasis; -fx-background-color: -color-accent-subtle;"
           + " -app-surface: -color-accent-subtle;";
@@ -47,15 +50,35 @@ public final class SessionSetupView {
 
   public SessionSetupView(SessionSetupViewModel viewModel) {
     TreeView<TreeRowViewModel> tree = tree(viewModel);
-    TextField quizCount = quizCountField(viewModel);
+    TextField quizCount =
+        numberField(
+            "quiz-count",
+            viewModel::quizCountAfterTyping,
+            viewModel.quizCount(),
+            viewModel.quizText(),
+            viewModel.quizCountHighlighted());
+    TextField hintWords =
+        numberField(
+            "hint-words",
+            viewModel::hintWordsAfterTyping,
+            viewModel.hintWords(),
+            viewModel.hintWordsText(),
+            viewModel.hintWordsHighlighted());
+    hintWords.disableProperty().bind(viewModel.hintWordsDisabled());
     Node library = library(viewModel, tree);
     VBox.setVgrow(library, Priority.ALWAYS);
     HBox.setHgrow(library, Priority.ALWAYS);
-    Node modes = modes(viewModel, quizCount);
+    Node modes = modes(viewModel, quizCount, hintWords);
     HBox panels = new HBox(18, library, modes);
     root.getChildren().add(panels);
     PanelFocus.follow(
-        root, viewModel.modePanel(), viewModel.quizCountHighlighted(), tree, modes, quizCount);
+        root,
+        viewModel.modePanel(),
+        tree,
+        modes,
+        List.of(
+            new PanelFocus.Field(viewModel.quizCountHighlighted(), quizCount),
+            new PanelFocus.Field(viewModel.hintWordsHighlighted(), hintWords)));
     root.setPadding(new Insets(20, 22, 22, 22));
     root.getStyleClass().add("content");
   }
@@ -153,19 +176,15 @@ public final class SessionSetupView {
     return item;
   }
 
-  private static Node modes(SessionSetupViewModel viewModel, TextField quizCount) {
-    ToggleSwitch shuffle = new ToggleSwitch();
-    shuffle.selectedProperty().bindBidirectional(viewModel.shuffle());
-    shuffle.accessibleTextProperty().bind(viewModel.shuffleText());
+  private static Node modes(
+      SessionSetupViewModel viewModel, TextField quizCount, TextField hintWords) {
     HBox shuffleRow =
-        new HBox(
-            8,
-            icon(Material2OutlinedMZ.SHUFFLE, "icon-18"),
-            label(viewModel.shuffleText(), "option-label"),
-            shuffle);
-    shuffleRow.setAlignment(Pos.CENTER_LEFT);
-    shuffleRow.getStyleClass().add("shuffle-row");
-    HighlightOutline.show(shuffleRow, viewModel.shuffleHighlighted());
+        optionRow(
+            "shuffle-row",
+            Material2OutlinedMZ.SHUFFLE,
+            viewModel.shuffleText(),
+            viewModel.shuffle(),
+            viewModel.shuffleHighlighted());
     Node review =
         modeCard(
             Material2OutlinedMZ.STYLE,
@@ -203,6 +222,7 @@ public final class SessionSetupView {
             label(viewModel.modeTitle(), "panel-title"),
             review,
             quiz,
+            options(viewModel, hintWords),
             fill,
             summary,
             startHolder,
@@ -270,14 +290,50 @@ public final class SessionSetupView {
     return row;
   }
 
-  private static TextField quizCountField(SessionSetupViewModel viewModel) {
+  private static Node options(SessionSetupViewModel viewModel, TextField hintWords) {
+    HBox hintsRow =
+        optionRow(
+            "hints-row",
+            Material2OutlinedAL.LIGHTBULB,
+            viewModel.hintsText(),
+            viewModel.hints(),
+            viewModel.hintsHighlighted());
+    Label words = label(viewModel.hintWordsText(), "muted");
+    words.disableProperty().bind(viewModel.hintWordsDisabled());
+    hintsRow.getChildren().addAll(spacer(), hintWords, words);
+    return new VBox(8, label(viewModel.optionsTitle(), "panel-title"), hintsRow);
+  }
+
+  private static HBox optionRow(
+      String id,
+      Ikon ikon,
+      ObservableStringValue text,
+      BooleanProperty on,
+      ObservableBooleanValue highlighted) {
+    ToggleSwitch toggle = new ToggleSwitch();
+    toggle.selectedProperty().bindBidirectional(on);
+    toggle.accessibleTextProperty().bind(text);
+    HBox row = new HBox(8, icon(ikon, "icon-18"), label(text, "option-label"), toggle);
+    row.setId(id);
+    row.setAlignment(Pos.CENTER_LEFT);
+    row.getStyleClass().add("option-row");
+    HighlightOutline.show(row, highlighted);
+    return row;
+  }
+
+  private static TextField numberField(
+      String id,
+      UnaryOperator<String> afterTyping,
+      StringProperty value,
+      ObservableStringValue accessibleText,
+      ObservableBooleanValue highlighted) {
     TextField count = new TextField();
-    count.setId("quiz-count");
+    count.setId(id);
     count.setPrefColumnCount(4);
-    count.setMaxWidth(QUIZ_FIELD_WIDTH);
+    count.setMaxWidth(NUMBER_FIELD_WIDTH);
     count.setTextFormatter(
         new TextFormatter<String>(change -> {
-          String shown = viewModel.quizCountAfterTyping(change.getControlNewText());
+          String shown = afterTyping.apply(change.getControlNewText());
           if (!shown.equals(change.getControlNewText())) {
             int caret =
                 shown.equals(change.getControlText())
@@ -289,9 +345,9 @@ public final class SessionSetupView {
           }
           return change;
         }));
-    count.textProperty().bindBidirectional(viewModel.quizCount());
-    count.accessibleTextProperty().bind(viewModel.quizText());
-    HighlightOutline.show(count, viewModel.quizCountHighlighted());
+    count.textProperty().bindBidirectional(value);
+    count.accessibleTextProperty().bind(accessibleText);
+    HighlightOutline.show(count, highlighted);
     return count;
   }
 

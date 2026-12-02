@@ -46,6 +46,7 @@ A working end-to-end UI skeleton on `main`: from the Home screen the user picks 
 - [Select and copy the question and the answer](issues/16-select-and-copy-card-text.md): `ui.shell` `PlainText` maps a range over the answer's blocks to plain text (rows on their own lines with markers), `SelectableFlow` draws `TextFlow.getRangeShape` behind each block, `TextSelection` drags, double-clicks words and copies on `Ctrl+C`; the question is now a `Text` rebuilt per Card
 - [A subtle Highlight ring that does not move the layout](issues/17-subtle-highlight-ring.md): `:highlighted` is a 1px `-app-highlight-ring` plus an `-app-surface` gap as background layers at insets -3/-2, per kind at the end of `app.css`; containers set `-app-surface`; the tree's selected row fades without focus
 - [End-round confirmation: the accent follows the Highlight](issues/18-confirmation-accent-follows-highlight.md): `HighlightOutline.showWithAccent` swaps `Styles.ACCENT` / `Styles.FLAT` with `:highlighted` on the end-round confirmation and the Round summary buttons; only colours change, nothing moves
+- [Hints option in Session setup](issues/19-hints-option-in-session-setup.md): `Session.hints` / `hintWords` (default 4, 1-20, `session.hints` / `session.hintWords`, optional in old state files); an Options section with a Hints `ToggleSwitch` and a words field in the mode panel's `Highlight`; `PanelFocus.Field` per text field
 
 ## Not yet specified
 

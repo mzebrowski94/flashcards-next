@@ -1,5 +1,8 @@
 package dev.projectf.ui.shell;
 
+import java.util.ArrayList;
+import java.util.List;
+import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.BooleanPropertyBase;
@@ -17,12 +20,10 @@ final class PanelFocus extends ObjectPropertyBase<@Nullable Node> {
   }
 
   static void follow(
-      Node screen,
-      BooleanProperty modePanel,
-      ObservableBooleanValue onQuizCount,
-      Node tree,
-      Node modes,
-      Node quizCount) {
+      Node screen, BooleanProperty modePanel, Node tree, Node modes, List<Field> fields) {
+    List<Observable> dependencies =
+        new ArrayList<>(List.of(screen.sceneProperty(), tree.visibleProperty(), modePanel));
+    fields.forEach(field -> dependencies.add(field.highlighted()));
     PanelFocus focus = new PanelFocus(screen);
     screen.getProperties().put(PanelFocus.class, focus);
     focus.bind(
@@ -34,12 +35,13 @@ final class PanelFocus extends ObjectPropertyBase<@Nullable Node> {
               if (!modePanel.get()) {
                 return tree.isVisible() ? tree : null;
               }
-              return onQuizCount.get() ? quizCount : modes;
+              return fields.stream()
+                  .filter(field -> field.highlighted().get())
+                  .<Node>map(Field::node)
+                  .findFirst()
+                  .orElse(modes);
             },
-            screen.sceneProperty(),
-            tree.visibleProperty(),
-            modePanel,
-            onQuizCount));
+            dependencies.toArray(Observable[]::new)));
     Entered.on(tree, tree.focusedProperty(), () -> modePanel.set(false));
     Entered.on(modes, modes.focusWithinProperty(), () -> modePanel.set(true));
   }
@@ -61,6 +63,8 @@ final class PanelFocus extends ObjectPropertyBase<@Nullable Node> {
   public String getName() {
     return "panelFocus";
   }
+
+  record Field(ObservableBooleanValue highlighted, Node node) {}
 
   private static final class Entered extends BooleanPropertyBase {
 

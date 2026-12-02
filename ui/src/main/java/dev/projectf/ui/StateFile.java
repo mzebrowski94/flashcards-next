@@ -100,6 +100,8 @@ final class StateFile implements StateStore {
       properties.setProperty(SESSION + "mode", session.mode().name());
       properties.setProperty(SESSION + "shuffle", String.valueOf(session.shuffle()));
       properties.setProperty(SESSION + "quizCount", String.valueOf(session.quizCount()));
+      properties.setProperty(SESSION + "hints", String.valueOf(session.hints()));
+      properties.setProperty(SESSION + "hintWords", String.valueOf(session.hintWords()));
     }
     try {
       Files.createDirectories(file.toAbsolutePath().getParent());
@@ -136,7 +138,11 @@ final class StateFile implements StateStore {
         decks,
         Mode.valueOf(required(properties, SESSION + "mode")),
         bool(properties, SESSION + "shuffle"),
-        Integer.parseInt(required(properties, SESSION + "quizCount")));
+        Integer.parseInt(required(properties, SESSION + "quizCount")),
+        has(properties, SESSION + "hints") && bool(properties, SESSION + "hints"),
+        has(properties, SESSION + "hintWords")
+            ? Integer.parseInt(required(properties, SESSION + "hintWords"))
+            : Session.DEFAULT_HINT_WORDS);
   }
 
   private static boolean has(Properties properties, String key) {

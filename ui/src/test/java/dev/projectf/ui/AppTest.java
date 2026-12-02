@@ -230,7 +230,7 @@ final class AppTest {
     List<Highlighted> panel = new ArrayList<>();
     List<List<String>> moved = new ArrayList<>();
     robot.type(KeyCode.RIGHT);
-    for (int choice = 0; choice < 5; choice++) {
+    for (int choice = 0; choice < 6; choice++) {
       panel.add(highlighted(robot));
       moved.add(scenePlacements(robot, modes));
       robot.type(KeyCode.DOWN);
@@ -243,6 +243,7 @@ final class AppTest {
             tuple("shuffle-row", true),
             tuple("mode-header", true),
             tuple("quiz-count", true),
+            tuple("hints-row", true),
             tuple("start", true));
     assertThat(moved).extracting(placements -> placements).containsOnly(still);
   }

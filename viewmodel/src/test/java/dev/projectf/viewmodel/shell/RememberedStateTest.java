@@ -77,12 +77,15 @@ final class RememberedStateTest {
     setup.tree().getValue().getFirst().toggle();
     setup.chooseQuiz();
     setup.chooseQuizCount(1);
+    setup.hints().set(true);
+    setup.hintWords().set("6");
 
     shell.press("Enter", false);
 
     assertThat(store.saved)
         .extracting(StoredState::session)
-        .containsExactly(new Session(library, List.of(Path.of("Java.md")), Mode.QUIZ, false, 1));
+        .containsExactly(
+            new Session(library, List.of(Path.of("Java.md")), Mode.QUIZ, false, 1, true, 6));
   }
 
   @Test
@@ -91,7 +94,13 @@ final class RememberedStateTest {
     store.state =
         StoredState.NONE.withSession(
             new Session(
-                library, List.of(Path.of("Java.md"), Path.of("Gone.md")), Mode.QUIZ, true, 7));
+                library,
+                List.of(Path.of("Java.md"), Path.of("Gone.md")),
+                Mode.QUIZ,
+                true,
+                7,
+                true,
+                9));
     ShellViewModel shell = shell();
     SessionSetupViewModel setup = setup(shell, library("Java.md", "New.md"));
     HomeViewModel home = home(shell, setup);
@@ -108,6 +117,8 @@ final class RememberedStateTest {
     assertThat(setup.quizChosen().get()).isTrue();
     assertThat(setup.shuffle().get()).isTrue();
     assertThat(setup.quizCount().get()).isEqualTo("7");
+    assertThat(setup.hints().get()).isTrue();
+    assertThat(setup.hintWords().get()).isEqualTo("9");
   }
 
   @Test
@@ -115,7 +126,7 @@ final class RememberedStateTest {
     Path library = Files.createDirectory(folders.resolve("notes"));
     store.state =
         StoredState.NONE.withSession(
-            new Session(library, List.of(Path.of("Java.md")), Mode.REVIEW, false, 20));
+            new Session(library, List.of(Path.of("Java.md")), Mode.REVIEW, false, 20, false, 4));
     ShellViewModel shell = shell();
     SessionSetupViewModel setup = setup(shell, library("Java.md"));
     HomeViewModel home = home(shell, setup);
@@ -133,7 +144,8 @@ final class RememberedStateTest {
   void resumeIsDisabledWithTheFolderWhenTheLibraryIsGone() {
     Path gone = folders.resolve("gone");
     store.state =
-        StoredState.NONE.withSession(new Session(gone, List.of(), Mode.REVIEW, false, 20));
+        StoredState.NONE.withSession(
+            new Session(gone, List.of(), Mode.REVIEW, false, 20, false, 4));
     ShellViewModel shell = shell();
     SessionSetupViewModel setup = setup(shell, library());
     HomeViewModel home = home(shell, setup);
@@ -152,7 +164,8 @@ final class RememberedStateTest {
   void theChooserStartsInTheParentOfTheLastLibrary() {
     Path library = folders.resolve("notes");
     store.state =
-        StoredState.NONE.withSession(new Session(library, List.of(), Mode.REVIEW, false, 20));
+        StoredState.NONE.withSession(
+            new Session(library, List.of(), Mode.REVIEW, false, 20, false, 4));
     ShellViewModel shell = shell();
     HomeViewModel home = home(shell, setup(shell, library()));
 

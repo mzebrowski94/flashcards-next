@@ -352,18 +352,18 @@ final class SessionSetupViewModelTest {
     assertThat(highlighted()).isEqualTo("review");
 
     List<String> steps = new ArrayList<>();
-    for (int step = 0; step < 5; step++) {
+    for (int step = 0; step < 6; step++) {
       shell.press("Down", false);
       steps.add(highlighted());
     }
 
     assertThat(steps)
         .extracting(Function.identity())
-        .containsExactly("shuffle", "quiz", "quiz count", "start", "start");
+        .containsExactly("shuffle", "quiz", "quiz count", "hints", "start", "start");
 
     shell.press("Up", false);
 
-    assertThat(highlighted()).isEqualTo("quiz count");
+    assertThat(highlighted()).isEqualTo("hints");
 
     shell.press("Left", false);
 
@@ -371,7 +371,7 @@ final class SessionSetupViewModelTest {
 
     shell.press("Right", false);
 
-    assertThat(highlighted()).isEqualTo("quiz count");
+    assertThat(highlighted()).isEqualTo("hints");
   }
 
   @Test
@@ -379,11 +379,11 @@ final class SessionSetupViewModelTest {
     setup.open(ROOT);
     shell.press("Right", false);
 
-    for (int step = 0; step < 4; step++) {
+    for (int step = 0; step < 6; step++) {
       shell.press("Down", false);
     }
 
-    assertThat(highlighted()).isEqualTo("quiz count");
+    assertThat(highlighted()).isEqualTo("hints");
   }
 
   @Test
@@ -417,13 +417,61 @@ final class SessionSetupViewModelTest {
     setup.open(ROOT);
     shell.press("Ctrl+A", false);
     shell.press("Right", false);
-    for (int step = 0; step < 4; step++) {
+    for (int step = 0; step < 5; step++) {
       shell.press("Down", false);
     }
 
     shell.press("Space", false);
 
     assertThat(shell.screenTitle().get()).isEqualTo("Review");
+  }
+
+  @Test
+  void aNewSessionHasHintsOffWithFourWordsAndTheWordsFieldDisabled() {
+    setup.open(ROOT);
+
+    assertThat(List.of(setup.hints().get(), setup.hintWordsDisabled().get()))
+        .extracting(Function.identity())
+        .containsExactly(false, true);
+    assertThat(setup.hintWords().get()).isEqualTo("4");
+  }
+
+  @Test
+  void spaceFlipsHintsAndTheHighlightReachesTheWordsFieldOnlyWhileHintsIsOn() {
+    setup.open(ROOT);
+    shell.press("Ctrl+A", false);
+    shell.press("Right", false);
+    for (int step = 0; step < 4; step++) {
+      shell.press("Down", false);
+    }
+    List<String> steps = new ArrayList<>();
+
+    shell.press("Space", false);
+    steps.add(hintsState());
+    shell.press("Down", false);
+    steps.add(highlighted());
+    shell.press("Down", false);
+    steps.add(highlighted());
+    shell.press("Up", false);
+    shell.press("Up", false);
+    shell.press("Space", false);
+    steps.add(hintsState());
+    shell.press("Down", false);
+    steps.add(highlighted());
+
+    assertThat(steps)
+        .extracting(Function.identity())
+        .containsExactly(
+            "hints on, words enabled", "hint words", "start", "hints off, words disabled", "start");
+  }
+
+  @Test
+  void theWordsFieldTakesOnlyDigitsFromOneToTwenty() {
+    setup.open(ROOT);
+
+    assertThat(List.of("7", "0", "25", "123", "x", "1a", ""))
+        .extracting(setup::hintWordsAfterTyping)
+        .containsExactly("7", "1", "20", "20", "4", "4", "");
   }
 
   @Test
@@ -452,12 +500,19 @@ final class SessionSetupViewModelTest {
     assertThat(shell.screenTitle().get()).isEqualTo("Home");
   }
 
+  private String hintsState() {
+    return (setup.hints().get() ? "hints on" : "hints off")
+        + (setup.hintWordsDisabled().get() ? ", words disabled" : ", words enabled");
+  }
+
   private String highlighted() {
     return Stream.of(
             Map.entry("review", setup.reviewHighlighted()),
             Map.entry("shuffle", setup.shuffleHighlighted()),
             Map.entry("quiz", setup.quizHighlighted()),
             Map.entry("quiz count", setup.quizCountHighlighted()),
+            Map.entry("hints", setup.hintsHighlighted()),
+            Map.entry("hint words", setup.hintWordsHighlighted()),
             Map.entry("start", setup.startHighlighted()))
         .filter(choice -> choice.getValue().get())
         .map(Map.Entry::getKey)
