@@ -1,6 +1,7 @@
 package dev.projectf.ui.shell;
 
 import atlantafx.base.theme.Styles;
+import dev.projectf.viewmodel.shell.AiPanelViewModel;
 import dev.projectf.viewmodel.shell.RoundViewModel;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +27,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.kordamp.ikonli.material2.Material2OutlinedAL;
 
 public final class RoundView {
 
@@ -43,6 +46,7 @@ public final class RoundView {
             progress(viewModel),
             questionCard(viewModel, selection),
             answer(viewModel, selection),
+            new AiPanelView(viewModel.ai()).root(),
             controls(viewModel));
     column.setMaxWidth(COLUMN_MAX_WIDTH);
     column.setPadding(new Insets(20, 22, 22, 22));
@@ -141,11 +145,38 @@ public final class RoundView {
     edge.getStyleClass().add("answer-edge");
     HBox card = new HBox(14, edge, body);
     card.getStyleClass().add("answer-card");
-    ScrollPane scroll = new ScrollPane(card);
+    Node mnemonic = mnemonic(viewModel.ai(), scale, selection);
+    VBox parts = new VBox(12, card, mnemonic);
+    ScrollPane scroll = new ScrollPane(parts);
     scroll.setFitToWidth(true);
+    Glide.to(mnemonic, scroll, viewModel.ai().landings());
     scroll.getStyleClass().add("round-scroll");
     VBox.setVgrow(scroll, Priority.ALWAYS);
     return scroll;
+  }
+
+  private static Node mnemonic(
+      AiPanelViewModel ai, ObservableDoubleValue scale, TextSelection selection) {
+    ObservableStringValue markdown = ai.mnemonic();
+    BorderPane text = new BorderPane();
+    text.centerProperty()
+        .bind(
+            Bindings.createObjectBinding(
+                () -> new AnswerText(markdown.get(), scale.get(), AnswerText.WHOLE, selection),
+                markdown,
+                scale));
+    Label caption = label(ai.mnemonicCaption(), "mnemonic-caption");
+    VBox body = new VBox(4, caption, text);
+    HBox.setHgrow(body, Priority.ALWAYS);
+    FontIcon bulb = new FontIcon(Material2OutlinedAL.LIGHTBULB);
+    bulb.getStyleClass().addAll("icon-20", "icon-accent");
+    StackPane tile = new StackPane(bulb);
+    tile.getStyleClass().add("mnemonic-tile");
+    HBox card = new HBox(12, tile, body);
+    card.getStyleClass().add("mnemonic-card");
+    card.setId("round-mnemonic");
+    visible(card, ai.mnemonicShown());
+    return card;
   }
 
   private static Node controls(RoundViewModel viewModel) {

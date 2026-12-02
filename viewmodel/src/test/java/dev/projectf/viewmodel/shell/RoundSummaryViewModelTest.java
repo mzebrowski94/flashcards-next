@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import dev.projectf.core.library.Card;
+import dev.projectf.core.model.Model;
 import dev.projectf.core.round.Mode;
 import dev.projectf.core.round.Round;
 import java.time.Duration;
@@ -31,7 +32,12 @@ final class RoundSummaryViewModelTest {
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, () -> {});
   private Instant now = Instant.parse("2026-12-01T10:00:00Z");
   private final RoundSummaryViewModel summary = new RoundSummaryViewModel(shell, () -> now);
-  private final RoundViewModel round = new RoundViewModel(shell, () -> now, summary);
+  private final RoundViewModel round =
+      new RoundViewModel(
+          shell,
+          () -> now,
+          summary,
+          new AiPanelViewModel(shell, Model.none(), Model.none(), Runnable::run, Runnable::run));
 
   @Test
   void theSummaryShowsTheModeTheCardsAndTheTime() {
@@ -255,7 +261,7 @@ final class RoundSummaryViewModelTest {
   private void start(Mode mode, Card... cards) {
     shell.open(Screen.HOME);
     shell.open(Screen.SESSION_SETUP);
-    round.start(() -> new Round(mode, List.of(cards)), false, 4);
+    round.start(() -> new Round(mode, List.of(cards)), false, 4, false);
   }
 
   private void finishAfter(Duration taken) {

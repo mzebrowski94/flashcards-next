@@ -254,10 +254,14 @@ public final class SessionSetupViewModel {
     if (mode.get() == Mode.REVIEW) {
       boolean shuffled = shuffle.get();
       round.start(
-          () -> Round.review(cards, shuffled, random), session.hints(), session.hintWords());
+          () -> Round.review(cards, shuffled, random),
+          session.hints(),
+          session.hintWords(),
+          demo.get());
     } else {
       int count = Integer.parseInt(quizCount.get());
-      round.start(() -> Round.quiz(cards, count, random), session.hints(), session.hintWords());
+      round.start(
+          () -> Round.quiz(cards, count, random), session.hints(), session.hintWords(), demo.get());
     }
   }
 

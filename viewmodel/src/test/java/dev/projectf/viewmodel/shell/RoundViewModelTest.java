@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import dev.projectf.core.library.Card;
+import dev.projectf.core.model.Model;
 import dev.projectf.core.round.Mode;
 import dev.projectf.core.round.Round;
 import java.time.Instant;
@@ -28,7 +29,10 @@ final class RoundViewModelTest {
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, () -> {});
   private final RoundViewModel round =
       new RoundViewModel(
-          shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell, () -> Instant.EPOCH));
+          shell,
+          () -> Instant.EPOCH,
+          new RoundSummaryViewModel(shell, () -> Instant.EPOCH),
+          new AiPanelViewModel(shell, Model.none(), Model.none(), Runnable::run, Runnable::run));
   private final List<Seen> seen = new ArrayList<>();
 
   @Test
@@ -178,7 +182,7 @@ final class RoundViewModelTest {
     shell.press("+", false);
     shown.add(shell.zoomVisible().get());
     String outsideTheRound = shell.zoomText().get();
-    round.start(() -> new Round(Mode.REVIEW, List.of(MEMORY)), false, 4);
+    round.start(() -> new Round(Mode.REVIEW, List.of(MEMORY)), false, 4, false);
     shown.add(shell.zoomVisible().get());
     press("Space");
     press("Space");
@@ -358,6 +362,11 @@ final class RoundViewModelTest {
                 List.of("Space", "Enter", "Right"),
                 "Show the hint or the answer, then the next card"),
             tuple(List.of("Left"), "Previous"),
+            tuple(List.of("0"), "Collapse or expand the AI panel"),
+            tuple(List.of("1"), "Ask"),
+            tuple(List.of("2"), "Translate"),
+            tuple(List.of("3"), "Mnemonic"),
+            tuple(List.of("4"), "Condense"),
             tuple(List.of("-"), "Smaller text"),
             tuple(List.of("+"), "Larger text"),
             tuple(List.of("Esc"), "End round"));
@@ -405,12 +414,12 @@ final class RoundViewModelTest {
 
   private void start(Mode mode, Card... cards) {
     shell.open(Screen.SESSION_SETUP);
-    round.start(() -> new Round(mode, List.of(cards)), false, 4);
+    round.start(() -> new Round(mode, List.of(cards)), false, 4, false);
   }
 
   private void startWithHints(Card... cards) {
     shell.open(Screen.SESSION_SETUP);
-    round.start(() -> new Round(Mode.REVIEW, List.of(cards)), true, 2);
+    round.start(() -> new Round(Mode.REVIEW, List.of(cards)), true, 2, false);
   }
 
   private void press(String keys) {

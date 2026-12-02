@@ -60,3 +60,15 @@ _Avoid_: AI, LLM, assistant, backend.
 
 **Follow-up**: a question the user asks the Model about a Card, together with the Model's reply.
 _Avoid_: question, chat message, prompt.
+
+**AI panel**: the panel of the Round between the answer and the navigation buttons that holds the AI actions; `0` collapses or expands it.
+_Avoid_: AI bar, assistant panel, toolbar.
+
+**AI action**: one button of the AI panel that asks the Model about the shown Card: Ask, Translate, Mnemonic or Condense.
+_Avoid_: AI feature, command, tool.
+
+**AI results**: everything AI actions produced for one Card, kept in memory for the app run, with its pending requests and its last error.
+_Avoid_: cache, history, AI output.
+
+**Mnemonic**: a short memory aid for a Card, written by the Model and shown under its answer.
+_Avoid_: tip, hint, summary.

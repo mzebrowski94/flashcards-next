@@ -9,6 +9,7 @@ import dev.projectf.core.library.Deck;
 import dev.projectf.core.library.Library;
 import dev.projectf.core.library.LibraryScanner;
 import dev.projectf.core.library.UnreadableFile;
+import dev.projectf.core.model.Model;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -38,7 +39,10 @@ final class SessionSetupViewModelTest {
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, () -> {});
   private final RoundViewModel round =
       new RoundViewModel(
-          shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell, () -> Instant.EPOCH));
+          shell,
+          () -> Instant.EPOCH,
+          new RoundSummaryViewModel(shell, () -> Instant.EPOCH),
+          new AiPanelViewModel(shell, Model.none(), Model.none(), Runnable::run, Runnable::run));
   private final FakeScanner scanner = new FakeScanner();
   private final List<Runnable> pendingScans = new ArrayList<>();
   private @Nullable Path chosenFolder;

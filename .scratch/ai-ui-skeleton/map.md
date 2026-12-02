@@ -32,6 +32,7 @@ On `main`, the Round has an AI panel with four AI actions (Ask, Translate, Mnemo
 - [AI panel look and feel](issues/02-ai-panel-prototype.md): a row of four large buttons under a slim "AI" bar, a rotating gradient sweep on the border while loading, underline tabs, the Mnemonic and a bubble chat scrolling with the answer, and a glide to each new result
 - [Demo session on Home](issues/03-demo-library-on-home.md): Home `3` opens the bundled demo Library (`DemoLibrary` port in `core`, copied to a temp folder) in Session setup, all Decks selected, Review; never remembered; `SessionSetupViewModel.demo()` marks it for ticket 05.
 - [Model port and the mock Model](issues/04-model-port-and-mock-model.md): `Model` port in `core.model` (blocking, `ModelException`, `FollowUp` record); `Model.none()` and `Model.mock()` (1.5 s, canned replies for the demo Cards, templates otherwise, "fail" fails a Follow-up).
+- [AI panel on the Round, with the Mnemonic](issues/05-ai-panel-in-the-round.md): `AiPanelViewModel` holds the AI results per Card for the app run, `RoundViewModel.start(…, demo)` picks `Model.mock()` or `Model.none()`; Mnemonic end to end with loading sweep, error and retry, glide; Ask, Translate, Condense drawn and keyed but inert.
 
 ## Not yet specified
 

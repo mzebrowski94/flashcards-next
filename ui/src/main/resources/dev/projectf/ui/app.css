@@ -15,6 +15,8 @@
   -app-fg-on-accent: white;
   -app-highlight-ring: rgba(79, 70, 229, 0.5);
   -app-surface: -color-bg-default;
+  -app-ai-cyan: #22d3ee;
+  -app-ai-violet: #a855f7;
   -fx-font-family: "Segoe UI";
   -fx-font-size: 15px;
 }
@@ -370,3 +372,101 @@
   -fx-background-color:
     -app-highlight-ring, -app-surface, -color-button-border-pressed, -color-button-bg-pressed;
 }
+
+/* The AI panel, as AI panel look and feel (ticket 02 of ai-ui-skeleton) recorded it. */
+.ikonli-font-icon.icon-20 { -fx-icon-size: 20px; }
+.ikonli-font-icon.icon-muted { -fx-icon-color: -color-fg-muted; }
+.ikonli-font-icon.icon-danger { -fx-icon-color: -color-danger-fg; }
+
+.ai-panel {
+  -fx-background-color: -color-bg-default;
+  -fx-background-radius: 16;
+  -fx-border-color: -color-border-default;
+  -fx-border-radius: 16;
+  -fx-padding: 8 14 14 14;
+}
+
+.ai-title { -fx-font-size: 15px; -fx-font-weight: bold; }
+.ai-status { -fx-font-size: 13px; -fx-text-fill: -color-fg-muted; }
+
+.ai-message {
+  -fx-background-color: -color-bg-subtle;
+  -fx-background-radius: 12;
+  -fx-padding: 10 14;
+}
+
+.ai-message-title { -fx-font-weight: bold; }
+.ai-message-text { -fx-text-fill: -color-fg-muted; }
+
+.ai-error {
+  -fx-background-color: -color-danger-subtle;
+  -fx-background-radius: 12;
+  -fx-border-color: -color-danger-emphasis;
+  -fx-border-radius: 12;
+  -fx-padding: 4 8 4 12;
+}
+
+.ai-error-text { -fx-text-fill: -color-fg-default; }
+.button.ai-retry { -fx-font-weight: bold; -fx-text-fill: -color-danger-fg; }
+
+.button.ai-action {
+  -fx-background-color: -color-bg-subtle;
+  -fx-background-radius: 12;
+  -fx-border-color: -color-border-default;
+  -fx-border-radius: 12;
+  -fx-padding: 8 12 8 8;
+}
+
+.button.ai-action:hover {
+  -fx-background-color: -color-accent-subtle;
+  -fx-border-color: -color-accent-emphasis;
+}
+
+.button.ai-action:disabled { -fx-opacity: 0.45; }
+
+.ai-icon-tile {
+  -fx-background-color: -color-accent-subtle;
+  -fx-background-radius: 10;
+  -fx-min-width: 40;
+  -fx-min-height: 40;
+  -fx-max-width: 40;
+  -fx-max-height: 40;
+}
+
+.ai-action-label { -fx-font-size: 17px; -fx-font-weight: 600; }
+.ai-action-status { -fx-font-size: 12px; -fx-text-fill: -color-accent-fg; }
+
+.ai-flag-chip {
+  -fx-padding: 2;
+  -fx-background-radius: 6;
+  -fx-border-color: -color-border-default;
+  -fx-border-radius: 6;
+}
+
+.ai-sweep {
+  -fx-fill: transparent;
+  -fx-stroke-width: 2.5;
+  -fx-arc-width: 32;
+  -fx-arc-height: 32;
+}
+
+.ai-sweep-accent { -fx-fill: -color-accent-emphasis; }
+.ai-sweep-cyan { -fx-fill: -app-ai-cyan; }
+.ai-sweep-violet { -fx-fill: -app-ai-violet; }
+
+.mnemonic-card {
+  -fx-background-color: -color-accent-subtle;
+  -fx-background-radius: 14;
+  -fx-padding: 12 16 12 12;
+}
+
+.mnemonic-tile {
+  -fx-background-color: -color-bg-default;
+  -fx-background-radius: 9;
+  -fx-min-width: 34;
+  -fx-min-height: 34;
+  -fx-max-width: 34;
+  -fx-max-height: 34;
+}
+
+.mnemonic-caption { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -color-fg-muted; }

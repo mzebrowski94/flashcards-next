@@ -28,11 +28,12 @@ public final class RoundViewModel {
   private static final String BREADCRUMB_SEPARATOR = " › ";
   private static final int CANCEL = 0;
   private static final int END = 1;
-  private static final Card NO_CARD = new Card("", "", "", List.of());
+  static final Card NO_CARD = new Card("", "", "", List.of());
 
   private final ShellViewModel shell;
   private final InstantSource clock;
   private final RoundSummaryViewModel summary;
+  private final AiPanelViewModel ai;
   private final ReadOnlyObjectWrapper<Round> round =
       new ReadOnlyObjectWrapper<>(new Round(Mode.REVIEW, List.of()));
   private final ReadOnlyIntegerWrapper index = new ReadOnlyIntegerWrapper();
@@ -45,17 +46,24 @@ public final class RoundViewModel {
   private final ObjectBinding<Card> card;
   private final Highlight confirmation;
   private Supplier<Round> rounds = round::get;
+  private boolean demo;
   private Instant startedAt = Instant.EPOCH;
 
-  public RoundViewModel(ShellViewModel shell, InstantSource clock, RoundSummaryViewModel summary) {
+  public RoundViewModel(
+      ShellViewModel shell,
+      InstantSource clock,
+      RoundSummaryViewModel summary,
+      AiPanelViewModel ai) {
     this.shell = shell;
     this.clock = clock;
     this.summary = summary;
+    this.ai = ai;
     card =
         Bindings.createObjectBinding(
             () -> round.get().cards().isEmpty() ? NO_CARD : round.get().cards().get(index.get()),
             round,
             index);
+    ai.follow(card, revealed.and(hintShown.not()));
     confirmation =
         new Highlight(
             END, List.of(new Highlight.Choice(this::cancelEnd), new Highlight.Choice(this::end)));
@@ -63,7 +71,9 @@ public final class RoundViewModel {
     shell.declareBack(Screen.ROUND, this::askToEnd);
   }
 
-  public void start(Supplier<Round> session, boolean withHints, int words) {
+  public void start(Supplier<Round> session, boolean withHints, int words, boolean demo) {
+    this.demo = demo;
+    ai.use(demo);
     hints.set(withHints);
     hintWords.set(words);
     rounds = session;
@@ -95,7 +105,7 @@ public final class RoundViewModel {
       summary.show(
           round.get(),
           Duration.between(startedAt, clock.instant()),
-          () -> start(rounds, hints.get(), hintWords.get()));
+          () -> start(rounds, hints.get(), hintWords.get(), demo));
     }
   }
 
@@ -125,6 +135,10 @@ public final class RoundViewModel {
 
   public void cancelEnd() {
     closeConfirmation();
+  }
+
+  public AiPanelViewModel ai() {
+    return ai;
   }
 
   public ObservableStringValue position() {
@@ -260,12 +274,17 @@ public final class RoundViewModel {
   }
 
   private List<Shortcut> roundShortcuts() {
-    return List.of(
-        new Shortcut(List.of(NEXT_KEY, "Enter", "Right"), "round.advance", this::next),
-        new Shortcut(List.of(PREVIOUS_KEY), "round.previous", this::previous),
-        new Shortcut(List.of("-"), "shell.zoomOut", shell::zoomOut),
-        new Shortcut(List.of("+"), "shell.zoomIn", shell::zoomIn),
-        new Shortcut(List.of(END_KEY), "round.end", this::askToEnd));
+    return Stream.of(
+            List.of(
+                new Shortcut(List.of(NEXT_KEY, "Enter", "Right"), "round.advance", this::next),
+                new Shortcut(List.of(PREVIOUS_KEY), "round.previous", this::previous)),
+            ai.shortcuts(),
+            List.of(
+                new Shortcut(List.of("-"), "shell.zoomOut", shell::zoomOut),
+                new Shortcut(List.of("+"), "shell.zoomIn", shell::zoomIn),
+                new Shortcut(List.of(END_KEY), "round.end", this::askToEnd)))
+        .flatMap(List::stream)
+        .toList();
   }
 
   private void closeConfirmation() {

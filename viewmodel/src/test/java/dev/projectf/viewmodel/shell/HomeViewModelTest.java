@@ -6,9 +6,11 @@ import static org.assertj.core.api.Assertions.tuple;
 import dev.projectf.core.library.CardFormat;
 import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.library.LibraryScanner;
+import dev.projectf.core.model.Model;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +37,9 @@ final class HomeViewModelTest {
   private @Nullable Path changedFolder;
   private final ShellViewModel shell =
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, quits::incrementAndGet);
+  private final AiPanelViewModel ai =
+      new AiPanelViewModel(
+          shell, Model.none(), Model.mock(Duration.ZERO), Runnable::run, Runnable::run);
   private final SessionSetupViewModel sessionSetup =
       new SessionSetupViewModel(
           shell,
@@ -44,7 +49,10 @@ final class HomeViewModelTest {
           Runnable::run,
           new Random(1),
           new RoundViewModel(
-              shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell, () -> Instant.EPOCH)));
+              shell,
+              () -> Instant.EPOCH,
+              new RoundSummaryViewModel(shell, () -> Instant.EPOCH),
+              ai));
 
   @Test
   void cancellingTheChooserStaysOnHome() {
@@ -194,6 +202,7 @@ final class HomeViewModelTest {
     shell.press("Enter", false);
 
     assertThat(shell.screenTitle().get()).isEqualTo("Review");
+    assertThat(ai.connected().get()).isTrue();
   }
 
   @Test

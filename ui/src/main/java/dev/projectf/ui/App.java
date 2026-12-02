@@ -10,6 +10,7 @@ import atlantafx.base.theme.NordLight;
 import dev.projectf.core.library.CardFormat;
 import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.library.LibraryScanner;
+import dev.projectf.core.model.Model;
 import dev.projectf.ui.fx.FxLibraryChooser;
 import dev.projectf.ui.fx.FxSystemColourScheme;
 import dev.projectf.ui.fx.FxUiThread;
@@ -18,6 +19,7 @@ import dev.projectf.ui.shell.RoundSummaryView;
 import dev.projectf.ui.shell.RoundView;
 import dev.projectf.ui.shell.SessionSetupView;
 import dev.projectf.ui.shell.ShellView;
+import dev.projectf.viewmodel.shell.AiPanelViewModel;
 import dev.projectf.viewmodel.shell.ColourMode;
 import dev.projectf.viewmodel.shell.HomeViewModel;
 import dev.projectf.viewmodel.shell.RoundSummaryViewModel;
@@ -33,6 +35,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
+import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -84,14 +87,18 @@ public final class App extends Application {
     FxLibraryChooser chooser = new FxLibraryChooser(stage);
     Clock clock = Clock.systemUTC();
     RoundSummaryViewModel summary = new RoundSummaryViewModel(viewModel, clock);
-    RoundViewModel round = new RoundViewModel(viewModel, clock, summary);
+    FxUiThread uiThread = new FxUiThread();
+    Executor background = Executors.newVirtualThreadPerTaskExecutor();
+    AiPanelViewModel ai =
+        new AiPanelViewModel(viewModel, Model.none(), Model.mock(), uiThread, background);
+    RoundViewModel round = new RoundViewModel(viewModel, clock, summary, ai);
     SessionSetupViewModel sessionSetup =
         new SessionSetupViewModel(
             viewModel,
             LibraryScanner.fileTree(CardFormat.provisional(), Locale.getDefault()),
             chooser,
-            new FxUiThread(),
-            Executors.newVirtualThreadPerTaskExecutor(),
+            uiThread,
+            background,
             new Random(),
             round);
     HomeViewModel home =

@@ -7,6 +7,7 @@ import dev.projectf.core.library.Card;
 import dev.projectf.core.library.Deck;
 import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.library.Library;
+import dev.projectf.core.model.Model;
 import dev.projectf.core.round.Mode;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -189,7 +190,11 @@ final class RememberedStateTest {
             Runnable::run,
             new Random(3),
             new RoundViewModel(
-                shell, () -> Instant.EPOCH, new RoundSummaryViewModel(shell, () -> Instant.EPOCH)));
+                shell,
+                () -> Instant.EPOCH,
+                new RoundSummaryViewModel(shell, () -> Instant.EPOCH),
+                new AiPanelViewModel(
+                    shell, Model.none(), Model.none(), Runnable::run, Runnable::run)));
     shell.declareShortcuts(Screen.SESSION_SETUP, setup.shortcuts());
     return setup;
   }
