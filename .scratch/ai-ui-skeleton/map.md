@@ -29,6 +29,8 @@ On `main`, the Round has an AI panel with four AI actions (Ask, Translate, Mnemo
 
 <!-- the index: one line per closed ticket, enough to judge relevance, then zoom the link for the detail the ticket holds -->
 
+- [AI panel look and feel](issues/02-ai-panel-prototype.md): a row of four large buttons under a slim "AI" bar, a rotating gradient sweep on the border while loading, underline tabs, the Mnemonic and a bubble chat scrolling with the answer, and a glide to each new result
+
 ## Not yet specified
 
 - Follow-ups after the human's hand test of the AFK run (wording, spacing, how the panel fits the minimum window height of 640 with a long answer and a chat).

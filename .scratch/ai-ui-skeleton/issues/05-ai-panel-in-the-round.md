@@ -14,7 +14,7 @@ Build the AI panel on the Round as [AI panel look and feel](02-ai-panel-prototyp
 - **AI results** live in one in-memory store per app run, keyed by Card, which the Round reads for the shown Card: they survive "Again", "New quiz" and `←`. A request keeps running when the user moves on and its result lands on its own Card. One pending request per AI action per Card: its button is disabled while it runs; other actions stay usable.
 - **Loading.** The animation from ticket 02 runs while the shown Card has a pending request and stops when it has none, also when the user moves to a Card without one.
 - **Error.** A failed request shows the short error on the panel with a retry for that action on that Card; moving to another Card and back still shows it until retried.
-- **Mnemonic.** `3` asks the Model; the reply shows where ticket 02 placed it, and stays on that Card. A second press when one exists does nothing (the button shows it is done).
+- **Mnemonic.** `3` asks the Model; the reply shows where ticket 02 placed it, and stays on that Card. When it lands on the shown Card, the Round glides to it as ticket 02 recorded. A second press when one exists does nothing (the button shows it is done).
 - Calls run off the UI thread with the executor and `UiThread` that `App` already injects into `SessionSetupViewModel`.
 - `GLOSSARY.md` gets **AI panel**, **AI action**, **AI results**, **Mnemonic**.
 

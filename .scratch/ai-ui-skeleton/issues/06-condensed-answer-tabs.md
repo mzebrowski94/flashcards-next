@@ -8,7 +8,7 @@ Blocked by: 05
 
 `4` (and the Condense button) asks the Model for a Condensed answer of the shown Card, as [AI panel on the Round, with the Mnemonic](05-ai-panel-in-the-round.md) does for the Mnemonic.
 
-- Tabs above the answer card, drawn as [AI panel look and feel](02-ai-panel-prototype.md) recorded: "Answer" and "Condensed". With no Condensed answer yet there is no tab bar. The "Condensed" tab appears when the reply arrives and opens by itself if the Card is still shown.
+- Tabs above the answer card, drawn as [AI panel look and feel](02-ai-panel-prototype.md) recorded: "Answer" and "Condensed". With no Condensed answer yet there is no tab bar. The "Condensed" tab appears when the reply arrives and opens by itself if the Card is still shown, with the Round scrolled back to the top.
 - The Condensed answer is Markdown, rendered like the answer (`AnswerText`), with Zoom, both colour modes and Text selection with `Ctrl+C`.
 - The chosen tab is kept per Card for the app run, with the AI results; a Card shown again opens on the tab it was left on.
 - Hints apply to the original answer only; the Condensed tab is reachable only once the whole answer shows.
