@@ -21,6 +21,7 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -44,11 +45,16 @@ public final class SessionSetupView {
   private final StackPane root = new StackPane();
 
   public SessionSetupView(SessionSetupViewModel viewModel) {
-    Node library = library(viewModel);
+    TreeView<TreeRowViewModel> tree = tree(viewModel);
+    TextField quizCount = quizCountField(viewModel);
+    Node library = library(viewModel, tree);
     VBox.setVgrow(library, Priority.ALWAYS);
     HBox.setHgrow(library, Priority.ALWAYS);
-    HBox panels = new HBox(18, library, modes(viewModel));
+    Node modes = modes(viewModel, quizCount);
+    HBox panels = new HBox(18, library, modes);
     root.getChildren().add(panels);
+    PanelFocus.follow(
+        root, viewModel.modePanel(), viewModel.quizCountHighlighted(), tree, modes, quizCount);
     root.setPadding(new Insets(20, 22, 22, 22));
     root.getStyleClass().add("content");
   }
@@ -57,7 +63,7 @@ public final class SessionSetupView {
     return root;
   }
 
-  private static Node library(SessionSetupViewModel viewModel) {
+  private static Node library(SessionSetupViewModel viewModel, TreeView<TreeRowViewModel> tree) {
     FontIcon folder = icon(Material2OutlinedAL.FOLDER_OPEN, "icon-22");
     Label caption = label(viewModel.libraryCaption(), "caption");
     Label path = label(viewModel.libraryPath(), "library-path");
@@ -91,25 +97,31 @@ public final class SessionSetupView {
     notice.getStyleClass().add("notice");
     visible(notice, viewModel.hasUnreadableFiles());
 
-    VBox panel = new VBox(14, libraryRow, header, notice, body(viewModel));
+    VBox panel = new VBox(14, libraryRow, header, notice, body(viewModel, tree));
     panel.getStyleClass().add("panel");
     return panel;
   }
 
-  private static Node body(SessionSetupViewModel viewModel) {
+  private static TreeView<TreeRowViewModel> tree(SessionSetupViewModel viewModel) {
     TreeView<TreeRowViewModel> tree = new TreeView<>();
     tree.setId("deck-tree");
     tree.setShowRoot(false);
     tree.getStyleClass().add("deck-tree");
     tree.setCellFactory(view -> new TreeRowCell());
     tree.rootProperty().bind(viewModel.tree().map(SessionSetupView::treeRoot));
-    tree.setOnKeyPressed(event -> {
-      TreeItem<TreeRowViewModel> item = tree.getSelectionModel().getSelectedItem();
-      if (event.getCode() == KeyCode.SPACE && item != null) {
-        item.getValue().toggle();
-        event.consume();
-      }
-    });
+    tree.addEventFilter(
+        KeyEvent.KEY_PRESSED,
+        event -> {
+          TreeItem<TreeRowViewModel> item = tree.getFocusModel().getFocusedItem();
+          if (event.getCode() == KeyCode.SPACE && item != null) {
+            item.getValue().toggle();
+            event.consume();
+          }
+        });
+    return tree;
+  }
+
+  private static Node body(SessionSetupViewModel viewModel, TreeView<TreeRowViewModel> tree) {
     visible(tree, Bindings.not(viewModel.empty()));
 
     Button change = keyButton(viewModel.changeFolderText(), viewModel.changeFolderKey());
@@ -140,7 +152,7 @@ public final class SessionSetupView {
     return item;
   }
 
-  private static Node modes(SessionSetupViewModel viewModel) {
+  private static Node modes(SessionSetupViewModel viewModel, TextField quizCount) {
     ToggleSwitch shuffle = new ToggleSwitch();
     shuffle.selectedProperty().bindBidirectional(viewModel.shuffle());
     shuffle.accessibleTextProperty().bind(viewModel.shuffleText());
@@ -151,6 +163,8 @@ public final class SessionSetupView {
             label(viewModel.shuffleText(), "option-label"),
             shuffle);
     shuffleRow.setAlignment(Pos.CENTER_LEFT);
+    shuffleRow.getStyleClass().add("shuffle-row");
+    HighlightOutline.show(shuffleRow, viewModel.shuffleHighlighted());
     Node review =
         modeCard(
             Material2OutlinedMZ.STYLE,
@@ -158,6 +172,7 @@ public final class SessionSetupView {
             viewModel.reviewDescription(),
             viewModel.reviewKey(),
             viewModel.reviewChosen(),
+            viewModel.reviewHighlighted(),
             viewModel::chooseReview,
             shuffleRow);
     Node quiz =
@@ -167,12 +182,14 @@ public final class SessionSetupView {
             viewModel.quizDescription(),
             viewModel.quizKey(),
             viewModel.quizChosen(),
+            viewModel.quizHighlighted(),
             viewModel::chooseQuiz,
-            quizCount(viewModel));
+            quizCount(viewModel, quizCount));
 
     Label summary = label(viewModel.summary(), "summary");
     summary.setId("summary");
     Button start = startButton(viewModel);
+    HighlightOutline.show(start, viewModel.startHighlighted());
     StackPane startHolder = new StackPane(start);
     tooltip(startHolder, viewModel.startReason());
     Label reason = label(viewModel.startReason(), "muted");
@@ -189,6 +206,7 @@ public final class SessionSetupView {
             summary,
             startHolder,
             reason);
+    panel.setId("mode-panel");
     panel.getStyleClass().add("panel");
     panel.setPrefWidth(MODE_PANEL_WIDTH);
     panel.setMinWidth(MODE_PANEL_MIN_WIDTH);
@@ -201,6 +219,7 @@ public final class SessionSetupView {
       ObservableStringValue description,
       String key,
       ObservableBooleanValue chosen,
+      ObservableBooleanValue highlighted,
       Runnable choose,
       Node options) {
     StackPane tile = new StackPane(icon(ikon, "icon-24", "icon-accent"));
@@ -217,6 +236,7 @@ public final class SessionSetupView {
     header.setMaxWidth(Double.MAX_VALUE);
     header.accessibleTextProperty().bind(title);
     header.setOnAction(event -> choose.run());
+    HighlightOutline.show(header, highlighted);
     VBox card = new VBox(10, header, options);
     card.getStyleClass().add("mode-card");
     card.styleProperty().bind(Bindings.when(chosen).then(CHOSEN_CARD).otherwise(""));
@@ -224,7 +244,7 @@ public final class SessionSetupView {
     return card;
   }
 
-  private static Node quizCount(SessionSetupViewModel viewModel) {
+  private static Node quizCount(SessionSetupViewModel viewModel, TextField count) {
     HBox pills = new HBox();
     List<Integer> presets = viewModel.quizPresets();
     for (int preset : presets) {
@@ -244,6 +264,12 @@ public final class SessionSetupView {
     all.setOnAction(event -> viewModel.chooseAllCards());
     pills.getChildren().add(all);
 
+    HBox row = new HBox(10, pills, label(viewModel.orText(), "muted"), count);
+    row.setAlignment(Pos.CENTER_LEFT);
+    return row;
+  }
+
+  private static TextField quizCountField(SessionSetupViewModel viewModel) {
     TextField count = new TextField();
     count.setId("quiz-count");
     count.setPrefColumnCount(4);
@@ -264,10 +290,8 @@ public final class SessionSetupView {
         }));
     count.textProperty().bindBidirectional(viewModel.quizCount());
     count.accessibleTextProperty().bind(viewModel.quizText());
-
-    HBox row = new HBox(10, pills, label(viewModel.orText(), "muted"), count);
-    row.setAlignment(Pos.CENTER_LEFT);
-    return row;
+    HighlightOutline.show(count, viewModel.quizCountHighlighted());
+    return count;
   }
 
   private static Button startButton(SessionSetupViewModel viewModel) {

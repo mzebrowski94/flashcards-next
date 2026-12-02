@@ -36,6 +36,9 @@ public final class SessionSetupViewModel {
   private static final String REVIEW_KEY = "1";
   private static final String QUIZ_KEY = "2";
   private static final String START_KEY = "Enter";
+  private static final String TO_MODES_KEY = "Right";
+  private static final String TO_TREE_KEY = "Left";
+  private static final int QUIZ_COUNT_CHOICE = 3;
   private static final List<Integer> QUIZ_PRESETS = List.of(10, 20, 50);
   private static final String DEFAULT_QUIZ_COUNT = "20";
 
@@ -58,6 +61,8 @@ public final class SessionSetupViewModel {
   private final BooleanProperty shuffle = new SimpleBooleanProperty();
   private final StringProperty quizCount = new SimpleStringProperty(DEFAULT_QUIZ_COUNT);
   private final ObservableStringValue startReason;
+  private final BooleanProperty modePanel = new SimpleBooleanProperty();
+  private final Highlight modeChoices;
   private long scans;
 
   public SessionSetupViewModel(
@@ -94,9 +99,19 @@ public final class SessionSetupViewModel {
             selectedCards,
             mode,
             quizCount);
+    modeChoices =
+        new Highlight(
+            0,
+            List.of(
+                new Highlight.Choice(this::chooseReview),
+                new Highlight.Choice(() -> shuffle.set(!shuffle.get())),
+                new Highlight.Choice(this::chooseQuiz),
+                new Highlight.Choice(() -> {}),
+                new Highlight.Choice(this::start, () -> startReason.get().isEmpty())));
   }
 
   public List<Shortcut> shortcuts() {
+    Shortcut arrows = modeChoices.arrows("Up", "Down");
     return List.of(
         new Shortcut(List.of(SELECT_ALL_KEY), "setup.selectAll", this::selectAll),
         new Shortcut(List.of(DESELECT_ALL_KEY), "setup.deselectAll", this::deselectAll),
@@ -105,7 +120,14 @@ public final class SessionSetupViewModel {
         new Shortcut(List.of(START_KEY, "Ctrl+Enter"), "setup.start", this::start),
         new Shortcut(List.of(CHANGE_FOLDER_KEY), "setup.changeFolder", this::changeFolder),
         new Shortcut(List.of(RESCAN_KEY), "setup.rescan", this::rescan),
-        new Shortcut(List.of("Esc"), "shell.back", () -> shell.open(Screen.HOME)));
+        new Shortcut(List.of("Esc"), "shell.back", () -> shell.open(Screen.HOME)),
+        new Shortcut(arrows.keys(), "setup.move", arrows.action(), modePanel::get),
+        new Shortcut(
+            List.of("Space"), "setup.choose", pressed -> modeChoices.run(), modePanel::get),
+        new Shortcut(
+            List.of(TO_MODES_KEY, TO_TREE_KEY),
+            "setup.panel",
+            pressed -> modePanel.set(pressed.equals(TO_MODES_KEY))));
   }
 
   public void open(Path chosen) {
@@ -122,6 +144,8 @@ public final class SessionSetupViewModel {
   private void openLibrary(Path chosen, Set<Path> keep) {
     library.set(chosen);
     tree.set(List.of());
+    modePanel.set(false);
+    modeChoices.reset();
     selectionChanged();
     shell.open(Screen.SESSION_SETUP);
     scan(keep);
@@ -249,6 +273,30 @@ public final class SessionSetupViewModel {
 
   public ObservableBooleanValue quizChosen() {
     return mode.isEqualTo(Mode.QUIZ);
+  }
+
+  public BooleanProperty modePanel() {
+    return modePanel;
+  }
+
+  public ObservableBooleanValue reviewHighlighted() {
+    return highlighted(0);
+  }
+
+  public ObservableBooleanValue shuffleHighlighted() {
+    return highlighted(1);
+  }
+
+  public ObservableBooleanValue quizHighlighted() {
+    return highlighted(2);
+  }
+
+  public ObservableBooleanValue quizCountHighlighted() {
+    return highlighted(QUIZ_COUNT_CHOICE);
+  }
+
+  public ObservableBooleanValue startHighlighted() {
+    return highlighted(QUIZ_COUNT_CHOICE + 1);
   }
 
   public BooleanProperty shuffle() {
@@ -428,6 +476,10 @@ public final class SessionSetupViewModel {
         tree.get().stream().flatMap(TreeRowViewModel::selectedDecks).toList();
     selectedDecks.set(decks.size());
     selectedCards.set(decks.stream().mapToInt(deck -> deck.cards().size()).sum());
+  }
+
+  private ObservableBooleanValue highlighted(int choice) {
+    return modePanel.and(modeChoices.on(choice));
   }
 
   private String clampedQuizCount(int count) {

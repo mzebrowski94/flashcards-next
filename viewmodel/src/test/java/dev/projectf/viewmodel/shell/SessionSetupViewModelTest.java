@@ -14,9 +14,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -339,12 +341,127 @@ final class SessionSetupViewModelTest {
   }
 
   @Test
+  void rightMovesTheHighlightIntoTheModePanelAndLeftTakesItBack() {
+    setup.open(ROOT);
+    shell.press("Ctrl+A", false);
+
+    assertThat(highlighted()).isEmpty();
+
+    shell.press("Right", false);
+
+    assertThat(highlighted()).isEqualTo("review");
+
+    List<String> steps = new ArrayList<>();
+    for (int step = 0; step < 5; step++) {
+      shell.press("Down", false);
+      steps.add(highlighted());
+    }
+
+    assertThat(steps)
+        .extracting(Function.identity())
+        .containsExactly("shuffle", "quiz", "quiz count", "start", "start");
+
+    shell.press("Up", false);
+
+    assertThat(highlighted()).isEqualTo("quiz count");
+
+    shell.press("Left", false);
+
+    assertThat(highlighted()).isEmpty();
+
+    shell.press("Right", false);
+
+    assertThat(highlighted()).isEqualTo("quiz count");
+  }
+
+  @Test
+  void theHighlightSkipsStartWhileNothingCanStart() {
+    setup.open(ROOT);
+    shell.press("Right", false);
+
+    for (int step = 0; step < 4; step++) {
+      shell.press("Down", false);
+    }
+
+    assertThat(highlighted()).isEqualTo("quiz count");
+  }
+
+  @Test
+  void spaceChoosesTheHighlightedModeAndFlipsShuffle() {
+    setup.open(ROOT);
+    shell.press("Right", false);
+    shell.press("Down", false);
+
+    shell.press("Space", false);
+
+    assertThat(setup.shuffle().get()).isTrue();
+
+    shell.press("Space", false);
+
+    assertThat(setup.shuffle().get()).isFalse();
+
+    shell.press("Down", false);
+    shell.press("Space", false);
+
+    assertThat(setup.quizChosen().get()).isTrue();
+
+    shell.press("Up", false);
+    shell.press("Up", false);
+    shell.press("Space", false);
+
+    assertThat(setup.reviewChosen().get()).isTrue();
+  }
+
+  @Test
+  void spaceOnStartStartsTheRound() {
+    setup.open(ROOT);
+    shell.press("Ctrl+A", false);
+    shell.press("Right", false);
+    for (int step = 0; step < 4; step++) {
+      shell.press("Down", false);
+    }
+
+    shell.press("Space", false);
+
+    assertThat(shell.screenTitle().get()).isEqualTo("Review");
+  }
+
+  @Test
+  void inTheTreeTheArrowsAndSpaceStayWithTheTree() {
+    setup.open(ROOT);
+
+    assertThat(shell.press("Down", false)).isFalse();
+    assertThat(shell.press("Space", false)).isFalse();
+
+    shell.press("Right", false);
+
+    assertThat(shell.press("Down", false)).isTrue();
+
+    shell.press("Left", false);
+
+    assertThat(shell.press("Up", false)).isFalse();
+    assertThat(highlighted()).isEmpty();
+  }
+
+  @Test
   void escReturnsToHome() {
     setup.open(ROOT);
 
     shell.press("Esc", false);
 
     assertThat(shell.screenTitle().get()).isEqualTo("Home");
+  }
+
+  private String highlighted() {
+    return Stream.of(
+            Map.entry("review", setup.reviewHighlighted()),
+            Map.entry("shuffle", setup.shuffleHighlighted()),
+            Map.entry("quiz", setup.quizHighlighted()),
+            Map.entry("quiz count", setup.quizCountHighlighted()),
+            Map.entry("start", setup.startHighlighted()))
+        .filter(choice -> choice.getValue().get())
+        .map(Map.Entry::getKey)
+        .collect(Collectors.joining(", "));
   }
 
   private TreeRowViewModel row(String name) {

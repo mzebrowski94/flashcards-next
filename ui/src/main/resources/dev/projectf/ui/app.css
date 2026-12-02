@@ -147,6 +147,14 @@
 
 .button.menu-row:highlighted { -fx-border-radius: 14; }
 
+.shuffle-row:highlighted,
+.text-field:highlighted {
+  -fx-border-color: -color-accent-emphasis;
+  -fx-border-width: 2;
+  -fx-border-insets: -4;
+  -fx-border-radius: 8;
+}
+
 .menu-row .menu-label { -fx-font-size: 19px; -fx-font-weight: 600; }
 
 .ikonli-font-icon.icon-24 { -fx-icon-size: 24px; }
