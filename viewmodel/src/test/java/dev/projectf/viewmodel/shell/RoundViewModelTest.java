@@ -50,6 +50,80 @@ final class RoundViewModelTest {
   }
 
   @Test
+  void withHintsOffNoPressShowsAHint() {
+    start(Mode.REVIEW, MEMORY);
+    see();
+
+    press("Space");
+
+    assertThat(seen)
+        .extracting(Seen::answerShown, Seen::hintShown, Seen::answerHint)
+        .containsExactly(
+            tuple(false, false, "Press to show the answer"),
+            tuple(true, false, "Press to show the answer"));
+  }
+
+  @Test
+  void withHintsEachAnswerShowsItsHintFirstAndFinishComesAfterTheWholeLastAnswer() {
+    startWithHints(MEMORY, LISTS);
+    see();
+
+    for (int step = 0; step < 5; step++) {
+      press("Space");
+    }
+
+    assertThat(seen)
+        .extracting(
+            Seen::question, Seen::answerShown, Seen::hintShown, Seen::answerHint, Seen::nextText)
+        .containsExactly(
+            tuple("What is the heap?", false, false, "Press to show the hint", "Show hint"),
+            tuple("What is the heap?", true, true, "Press to show the hint", "Show answer"),
+            tuple("What is the heap?", true, false, "Press to show the hint", "Next card"),
+            tuple("What is a list?", false, false, "Press to show the hint", "Show hint"),
+            tuple("What is a list?", true, true, "Press to show the hint", "Show answer"),
+            tuple("What is a list?", true, false, "Press to show the hint", "Finish"));
+    assertThat(round.hintWords().get()).isEqualTo(2);
+  }
+
+  @Test
+  void withHintsGoingBackShowsThePreviousWholeAnswerAndTheHintTextFollowsTheLanguage() {
+    startWithHints(MEMORY, LISTS);
+    round.next();
+    round.next();
+    round.next();
+    round.next();
+    shell.selectLanguage(Language.POLISH);
+    see();
+
+    press("Left");
+    round.next();
+    see();
+
+    assertThat(seen)
+        .extracting(Seen::question, Seen::hintShown, Seen::answerHint, Seen::nextText)
+        .containsExactly(
+            tuple("What is a list?", true, "Naciśnij, aby zobaczyć podpowiedź", "Pokaż odpowiedź"),
+            tuple(
+                "What is the heap?", false, "Naciśnij, aby zobaczyć podpowiedź", "Następna karta"),
+            tuple(
+                "What is a list?", false, "Naciśnij, aby zobaczyć podpowiedź", "Pokaż podpowiedź"));
+  }
+
+  @Test
+  void againKeepsTheHints() {
+    startWithHints(MEMORY);
+    for (int step = 0; step < 3; step++) {
+      press("Space");
+    }
+
+    press("1");
+
+    assertThat(List.of(round.nextText().get(), String.valueOf(round.hintWords().get())))
+        .extracting(String::valueOf)
+        .containsExactly("Show hint", "2");
+  }
+
+  @Test
   void finishFollowsTheLanguageAndGoingBackOffersTheNextCardAgain() {
     start(Mode.REVIEW, MEMORY, LISTS);
     round.next();
@@ -104,7 +178,7 @@ final class RoundViewModelTest {
     shell.press("+", false);
     shown.add(shell.zoomVisible().get());
     String outsideTheRound = shell.zoomText().get();
-    round.start(() -> new Round(Mode.REVIEW, List.of(MEMORY)));
+    round.start(() -> new Round(Mode.REVIEW, List.of(MEMORY)), false, 4);
     shown.add(shell.zoomVisible().get());
     press("Space");
     press("Space");
@@ -280,7 +354,9 @@ final class RoundViewModelTest {
     assertThat(shell.overlayHints().getValue())
         .extracting(ShortcutHint::keys, ShortcutHint::label)
         .endsWith(
-            tuple(List.of("Space", "Enter", "Right"), "Show the answer, then the next card"),
+            tuple(
+                List.of("Space", "Enter", "Right"),
+                "Show the hint or the answer, then the next card"),
             tuple(List.of("Left"), "Previous"),
             tuple(List.of("-"), "Smaller text"),
             tuple(List.of("+"), "Larger text"),
@@ -329,7 +405,12 @@ final class RoundViewModelTest {
 
   private void start(Mode mode, Card... cards) {
     shell.open(Screen.SESSION_SETUP);
-    round.start(() -> new Round(mode, List.of(cards)));
+    round.start(() -> new Round(mode, List.of(cards)), false, 4);
+  }
+
+  private void startWithHints(Card... cards) {
+    shell.open(Screen.SESSION_SETUP);
+    round.start(() -> new Round(Mode.REVIEW, List.of(cards)), true, 2);
   }
 
   private void press(String keys) {
@@ -345,6 +426,8 @@ final class RoundViewModelTest {
             round.progress().get(),
             round.question().get(),
             round.revealed().get(),
+            round.hintShown().get(),
+            round.answerHint().get(),
             round.nextText().get(),
             round.previousDisabled().get()));
   }
@@ -362,6 +445,8 @@ final class RoundViewModelTest {
       double progress,
       String question,
       boolean answerShown,
+      boolean hintShown,
+      String answerHint,
       String nextText,
       boolean previousDisabled) {}
 }

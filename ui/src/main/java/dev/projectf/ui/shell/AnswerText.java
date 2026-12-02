@@ -21,17 +21,20 @@ final class AnswerText extends VBox {
   private static final double TEXT_SIZE = 17;
   private static final double CODE_SIZE = 15;
 
-  AnswerText(String markdown, double scale, TextSelection selection) {
+  static final int WHOLE = Integer.MAX_VALUE;
+
+  AnswerText(String markdown, double scale, int shownWords, TextSelection selection) {
     super(10);
-    List<AnswerBlock> blocks = AnswerMarkdown.blocks(markdown);
+    List<AnswerBlock> shown = new ArrayList<>();
     List<SelectableFlow> flows = new ArrayList<>();
-    for (AnswerBlock block : blocks) {
-      SelectableFlow flow = new SelectableFlow(flow(block, scale));
+    for (AnswerBlock block : AnswerMarkdown.blocks(markdown)) {
+      AnswerBlock.Hint hint = block.hint(shownWords);
+      SelectableFlow flow = new SelectableFlow(flow(hint, scale));
       flows.add(flow);
       getChildren().add(row(block, flow));
+      shown.add(new AnswerBlock(block.kind(), block.depth(), block.marker(), hint.shown()));
     }
-    PlainText text = PlainText.of(blocks);
-    selection.attach(this, text, flows);
+    selection.attach(this, PlainText.of(shown), flows);
   }
 
   private static Node row(AnswerBlock block, SelectableFlow flow) {
@@ -49,11 +52,16 @@ final class AnswerText extends VBox {
     return row;
   }
 
-  private static TextFlow flow(AnswerBlock block, double scale) {
+  private static TextFlow flow(AnswerBlock.Hint hint, double scale) {
     TextFlow flow = new TextFlow();
     flow.getStyleClass().add("answer-flow");
-    for (Span span : block.spans()) {
+    for (Span span : hint.shown()) {
       flow.getChildren().add(text(span, scale));
+    }
+    for (Span span : hint.hidden()) {
+      Text text = text(span, scale);
+      text.getStyleClass().add("answer-hidden");
+      flow.getChildren().add(text);
     }
     return flow;
   }

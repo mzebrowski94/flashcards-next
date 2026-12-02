@@ -226,7 +226,7 @@ public final class SessionSetupViewModel {
     List<TreeRowViewModel> decks =
         tree.get().stream().flatMap(TreeRowViewModel::selectedDecks).toList();
     List<Card> cards = decks.stream().flatMap(deck -> deck.cards().stream()).toList();
-    shell.rememberSession(
+    Session session =
         new Session(
             root,
             decks.stream().map(TreeRowViewModel::deckPath).filter(Objects::nonNull).toList(),
@@ -236,13 +236,15 @@ public final class SessionSetupViewModel {
             hints.get(),
             hintWords.get().isEmpty()
                 ? Session.DEFAULT_HINT_WORDS
-                : Integer.parseInt(hintWords.get())));
+                : Integer.parseInt(hintWords.get()));
+    shell.rememberSession(session);
     if (mode.get() == Mode.REVIEW) {
       boolean shuffled = shuffle.get();
-      round.start(() -> Round.review(cards, shuffled, random));
+      round.start(
+          () -> Round.review(cards, shuffled, random), session.hints(), session.hintWords());
     } else {
       int count = Integer.parseInt(quizCount.get());
-      round.start(() -> Round.quiz(cards, count, random));
+      round.start(() -> Round.quiz(cards, count, random), session.hints(), session.hintWords());
     }
   }
 

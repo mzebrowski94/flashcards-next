@@ -255,7 +255,7 @@ final class RoundSummaryViewModelTest {
   private void start(Mode mode, Card... cards) {
     shell.open(Screen.HOME);
     shell.open(Screen.SESSION_SETUP);
-    round.start(() -> new Round(mode, List.of(cards)));
+    round.start(() -> new Round(mode, List.of(cards)), false, 4);
   }
 
   private void finishAfter(Duration taken) {

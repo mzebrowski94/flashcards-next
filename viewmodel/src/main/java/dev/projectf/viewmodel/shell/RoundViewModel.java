@@ -16,6 +16,7 @@ import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableDoubleValue;
+import javafx.beans.value.ObservableIntegerValue;
 import javafx.beans.value.ObservableStringValue;
 
 public final class RoundViewModel {
@@ -36,6 +37,10 @@ public final class RoundViewModel {
       new ReadOnlyObjectWrapper<>(new Round(Mode.REVIEW, List.of()));
   private final ReadOnlyIntegerWrapper index = new ReadOnlyIntegerWrapper();
   private final ReadOnlyBooleanWrapper revealed = new ReadOnlyBooleanWrapper();
+  private final ReadOnlyBooleanWrapper hintShown = new ReadOnlyBooleanWrapper();
+  private final ReadOnlyBooleanWrapper hints = new ReadOnlyBooleanWrapper();
+  private final ReadOnlyIntegerWrapper hintWords =
+      new ReadOnlyIntegerWrapper(Session.DEFAULT_HINT_WORDS);
   private final ReadOnlyBooleanWrapper confirming = new ReadOnlyBooleanWrapper();
   private final ObjectBinding<Card> card;
   private final Highlight confirmation;
@@ -58,12 +63,15 @@ public final class RoundViewModel {
     shell.declareBack(Screen.ROUND, this::askToEnd);
   }
 
-  public void start(Supplier<Round> session) {
+  public void start(Supplier<Round> session, boolean withHints, int words) {
+    hints.set(withHints);
+    hintWords.set(words);
     rounds = session;
     Round next = rounds.get();
     closeConfirmation();
     index.set(0);
     revealed.set(false);
+    hintShown.set(false);
     round.set(next);
     shell.declareTitle(
         Screen.ROUND, next.mode() == Mode.REVIEW ? "screen.review.title" : "screen.quiz.title");
@@ -77,11 +85,17 @@ public final class RoundViewModel {
     }
     if (!revealed.get()) {
       revealed.set(true);
+      hintShown.set(hints.get());
+    } else if (hintShown.get()) {
+      hintShown.set(false);
     } else if (index.get() < round.get().cards().size() - 1) {
       revealed.set(false);
       index.set(index.get() + 1);
     } else {
-      summary.show(round.get(), Duration.between(startedAt, clock.instant()), () -> start(rounds));
+      summary.show(
+          round.get(),
+          Duration.between(startedAt, clock.instant()),
+          () -> start(rounds, hints.get(), hintWords.get()));
     }
   }
 
@@ -89,6 +103,7 @@ public final class RoundViewModel {
     if (index.get() > 0) {
       index.set(index.get() - 1);
       revealed.set(true);
+      hintShown.set(false);
     }
   }
 
@@ -160,6 +175,14 @@ public final class RoundViewModel {
     return revealed.getReadOnlyProperty();
   }
 
+  public ObservableBooleanValue hintShown() {
+    return hintShown.getReadOnlyProperty();
+  }
+
+  public ObservableIntegerValue hintWords() {
+    return hintWords.getReadOnlyProperty();
+  }
+
   public ObservableBooleanValue previousDisabled() {
     return index.isEqualTo(0);
   }
@@ -178,18 +201,30 @@ public final class RoundViewModel {
 
   public ObservableStringValue nextText() {
     return Bindings.createStringBinding(
-        () -> shell.format(nextTextKey()), shell.languageProperty(), revealed, index, round);
+        () -> shell.format(nextTextKey()),
+        shell.languageProperty(),
+        revealed,
+        hintShown,
+        hints,
+        index,
+        round);
   }
 
   private String nextTextKey() {
     if (!revealed.get()) {
+      return hints.get() ? "round.showHint" : "round.showAnswer";
+    }
+    if (hintShown.get()) {
       return "round.showAnswer";
     }
     return index.get() == round.get().cards().size() - 1 ? "round.finish" : "round.nextCard";
   }
 
   public ObservableStringValue answerHint() {
-    return shell.text("round.answerHint");
+    return Bindings.createStringBinding(
+        () -> shell.format(hints.get() ? "round.hintHint" : "round.answerHint"),
+        shell.languageProperty(),
+        hints);
   }
 
   public ObservableStringValue previousText() {

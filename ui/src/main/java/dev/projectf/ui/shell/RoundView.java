@@ -7,6 +7,7 @@ import java.util.Locale;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableDoubleValue;
+import javafx.beans.value.ObservableIntegerValue;
 import javafx.beans.value.ObservableStringValue;
 import javafx.event.Event;
 import javafx.geometry.Insets;
@@ -104,6 +105,8 @@ public final class RoundView {
   private static Node answer(RoundViewModel viewModel, TextSelection selection) {
     ObservableStringValue markdown = viewModel.answer();
     ObservableDoubleValue scale = viewModel.zoomScale();
+    ObservableBooleanValue hintShown = viewModel.hintShown();
+    ObservableIntegerValue hintWords = viewModel.hintWords();
     BorderPane answer = new BorderPane();
     answer.setId("round-answer");
     answer
@@ -112,10 +115,16 @@ public final class RoundView {
             Bindings.createObjectBinding(
                 () -> {
                   selection.clear();
-                  return new AnswerText(markdown.get(), scale.get(), selection);
+                  return new AnswerText(
+                      markdown.get(),
+                      scale.get(),
+                      hintShown.get() ? hintWords.get() : AnswerText.WHOLE,
+                      selection);
                 },
                 markdown,
-                scale));
+                scale,
+                hintShown,
+                hintWords));
     visible(answer, viewModel.revealed());
     zoom(answer, viewModel);
     HBox hint =

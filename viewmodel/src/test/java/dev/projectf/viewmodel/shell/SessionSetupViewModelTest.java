@@ -466,6 +466,22 @@ final class SessionSetupViewModelTest {
   }
 
   @Test
+  void aRoundStartedWithHintsShowsTheHintOfItsWordCountBeforeTheAnswer() {
+    setup.open(ROOT);
+    shell.press("Ctrl+A", false);
+    setup.hints().set(true);
+    setup.hintWords().set("7");
+
+    setup.start();
+    String hint = round.nextText().get();
+    shell.press("Space", false);
+
+    assertThat(List.of(hint, round.nextText().get(), String.valueOf(round.hintWords().get())))
+        .extracting(Function.identity())
+        .containsExactly("Show hint", "Show answer", "7");
+  }
+
+  @Test
   void theWordsFieldTakesOnlyDigitsFromOneToTwenty() {
     setup.open(ROOT);
 

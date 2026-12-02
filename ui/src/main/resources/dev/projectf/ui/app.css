@@ -271,6 +271,8 @@
 .answer-span.answer-bold { -fx-font-weight: bold; }
 .answer-span.answer-italic { -fx-font-style: italic; }
 .answer-span.answer-code { -fx-font-family: "monospace"; -fx-fill: -color-accent-fg; }
+/* The Hint step lays the rest of each block out, invisible, so the whole answer appears in place. */
+.answer-span.answer-hidden { -fx-opacity: 0; }
 .answer-code-block .answer-span.answer-code { -fx-fill: -color-fg-default; }
 .answer-marker { -fx-font-size: 1.1333em; -fx-text-fill: -color-fg-muted; }
 
