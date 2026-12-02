@@ -49,3 +49,12 @@
 |---|---|---|---|---|---|
 | 15-session-setup-by-keyboard | done | 47a3846 | 3.78 | 48 |  |
 | 16-select-and-copy-card-text | done | d9b3361 | 3.31 | 64 |  |
+
+## 2026-12-02 15:51
+
+| Ticket | Outcome | Commit | Cost (USD) | Turns | Note |
+|---|---|---|---|---|---|
+| 17-subtle-highlight-ring | done | d2600b4 | 1.61 | 27 |  |
+| 18-confirmation-accent-follows-highlight | done | 6be797e | 0.74 | 23 |  |
+| 19-hints-option-in-session-setup | done | 40b887f | 1.74 | 37 |  |
+| 20-hints-in-the-round | done | 0a17893 | 1.47 | 29 |  |
