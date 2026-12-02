@@ -27,3 +27,23 @@ Context for the session that specifies the real Model backend. The UI skeleton (
 ## Facts from the tickets
 
 <!-- each ticket appends: what it built that the backend implements against or must respect -->
+
+### The Model port ([ticket 04](issues/04-model-port-and-mock-model.md))
+
+`dev.projectf.core.model.Model`, in `core`; a real backend is one more implementation of this interface, created by a static factory beside `Model.none()` and `Model.mock()`. Every method blocks; callers run it off the UI thread; calls for different Cards and AI actions may overlap, so an implementation must be thread-safe. Every reply is Markdown text.
+
+```java
+public interface Model {
+  boolean connected();
+  String condense(Card card) throws ModelException;                  // Condensed answer
+  String translate(Card card, Locale target) throws ModelException;  // Translation; target is Polish or English
+  String mnemonic(Card card) throws ModelException;                  // a short Mnemonic
+  String followUp(Card card, List<FollowUp> earlier, String question) throws ModelException;
+}
+public record FollowUp(String question, String reply) {}
+public final class ModelException extends Exception { public ModelException(String message) }
+```
+
+- **What each method receives.** `Card` is `record Card(String question, String answer, String deck, List<String> categoryPath)`: the question as plain text (it may hold inline Markdown such as backticks), the answer in Markdown, the Deck name and the Category path from the Library root. `translate` also gets the target `Locale`; `followUp` gets the earlier Follow-ups on that Card, oldest first (empty for the first), and the new question. Nothing else is sent: no UI language, no other Cards.
+- **Failure.** Every AI action throws the checked `ModelException`, whose message the UI may show as is, so it should be short and free of stack details. An implementation maps its own errors (network, quota, timeout) into it. `connected()` is `false` when every call would fail; the UI uses it for the disconnected state.
+- **Adapters now.** `Model.none()`: not connected; every call throws `ModelException("No Model is connected.")`. `Model.mock()` / `Model.mock(Duration)`: connected; replies after 1.5 s (the delay is injected in tests); canned replies for the ten demo Cards, matched by Deck and question (an English Translation of a demo Card is its own answer); a templated reply naming the AI action and quoting the question for any other Card; a Follow-up whose question contains "fail" (any case) throws.

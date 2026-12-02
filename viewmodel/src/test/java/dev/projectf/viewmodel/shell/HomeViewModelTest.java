@@ -3,7 +3,11 @@ package dev.projectf.viewmodel.shell;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import dev.projectf.core.library.Library;
+import dev.projectf.core.library.CardFormat;
+import dev.projectf.core.library.DemoLibrary;
+import dev.projectf.core.library.LibraryScanner;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -18,20 +22,24 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 final class HomeViewModelTest {
 
   private static final Path HOME = Path.of("home", "user");
   private static final Path LIBRARY = Path.of("home", "user", "notes");
 
+  @TempDir Path folders;
+
   private final AtomicInteger quits = new AtomicInteger();
+  private @Nullable Path changedFolder;
   private final ShellViewModel shell =
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, quits::incrementAndGet);
   private final SessionSetupViewModel sessionSetup =
       new SessionSetupViewModel(
           shell,
-          root -> new Library(root, List.of(), List.of(), List.of()),
-          (title, startFolder) -> Optional.empty(),
+          LibraryScanner.fileTree(CardFormat.provisional(), Locale.ENGLISH),
+          (title, startFolder) -> Optional.ofNullable(changedFolder),
           Runnable::run,
           Runnable::run,
           new Random(1),
@@ -93,13 +101,13 @@ final class HomeViewModelTest {
   }
 
   @Test
-  void threeQuitsAndEscDoesNothingOnHome() {
+  void fourQuitsAndEscDoesNothingOnHome() {
     home(new FakeChooser(LIBRARY));
 
     assertThat(shell.press("Esc", false)).isFalse();
     assertThat(quits.get()).isZero();
 
-    shell.press("3", false);
+    shell.press("4", false);
 
     assertThat(quits.get()).isEqualTo(1);
   }
@@ -109,14 +117,21 @@ final class HomeViewModelTest {
     HomeViewModel home = home(new FakeChooser(LIBRARY));
     List<String> highlighted = new ArrayList<>(List.of(highlighted(home)));
 
-    for (String key : List.of("Down", "Down", "Up", "Up")) {
+    for (String key : List.of("Down", "Down", "Down", "Up", "Up", "Up")) {
       shell.press(key, false);
       highlighted.add(highlighted(home));
     }
 
     assertThat(highlighted)
         .extracting(Function.identity())
-        .containsExactly("New session", "Exit", "Exit", "New session", "New session");
+        .containsExactly(
+            "New session",
+            "Demo session",
+            "Exit",
+            "Exit",
+            "Demo session",
+            "New session",
+            "New session");
   }
 
   @Test
@@ -125,6 +140,7 @@ final class HomeViewModelTest {
     home(chooser);
 
     shell.press("Enter", false);
+    shell.press("Down", false);
     shell.press("Down", false);
     shell.press("Enter", false);
 
@@ -154,15 +170,76 @@ final class HomeViewModelTest {
         .endsWith(
             tuple(List.of("1"), "New session"),
             tuple(List.of("2"), "Resume session"),
-            tuple(List.of("3"), "Exit"),
+            tuple(List.of("3"), "Demo session – AI features"),
+            tuple(List.of("4"), "Exit"),
             tuple(List.of("Up", "Down"), "Move the highlight"),
             tuple(List.of("Enter"), "Run the highlighted choice"));
+  }
+
+  @Test
+  void theDemoSessionOpensSessionSetupWithEveryDemoCardSelectedSoEnterStartsAReview() {
+    home(new FakeChooser(LIBRARY));
+    sessionSetup.chooseQuiz();
+
+    shell.press("3", false);
+
+    assertThat(shell.screenTitle().get()).isEqualTo("New session");
+    assertThat(sessionSetup.tree().getValue())
+        .extracting(
+            TreeRowViewModel::name, row -> row.checked().get(), row -> row.countText().get())
+        .containsExactly(tuple("Best Practices", true, "5 cards"), tuple("Java", true, "5 cards"));
+    assertThat(sessionSetup.summary().get()).isEqualTo("2 decks selected · 10 cards");
+    assertThat(sessionSetup.reviewChosen().get()).isTrue();
+
+    shell.press("Enter", false);
+
+    assertThat(shell.screenTitle().get()).isEqualTo("Review");
+  }
+
+  @Test
+  void theLibraryRowNamesTheDemoInEitherLanguageUntilChangeFolderLeavesIt() {
+    home(new FakeChooser(LIBRARY));
+    shell.press("3", false);
+
+    assertThat(sessionSetup.libraryPath().get()).isEqualTo("Demo – AI features");
+
+    shell.toggleLanguage();
+
+    assertThat(sessionSetup.libraryPath().get()).isEqualTo("Demo – funkcje AI");
+
+    changedFolder = LIBRARY;
+    shell.press("Ctrl+O", false);
+
+    assertThat(sessionSetup.libraryPath().get()).isEqualTo(LIBRARY.toString());
+  }
+
+  @Test
+  void resumeStillOffersTheEarlierSessionAfterADemoSessionWasStarted() throws IOException {
+    Path notes = Files.createDirectory(folders.resolve("notes"));
+    Files.writeString(notes.resolve("Java.md"), "1. **What is a record?**\n\nA data carrier.\n");
+    HomeViewModel home = home(new FakeChooser(notes));
+    shell.press("1", false);
+    shell.press("Ctrl+A", false);
+    shell.press("Enter", false);
+    shell.open(Screen.HOME);
+
+    shell.press("3", false);
+    shell.press("Enter", false);
+    shell.open(Screen.HOME);
+
+    assertThat(home.lastSessionText().get()).isEqualTo("notes · Review\n" + notes);
+
+    shell.press("2", false);
+
+    assertThat(sessionSetup.libraryPath().get()).isEqualTo(notes.toString());
+    assertThat(sessionSetup.summary().get()).isEqualTo("1 deck selected · 1 card");
   }
 
   static String highlighted(HomeViewModel home) {
     return Stream.of(
             Map.entry("New session", home.newSessionHighlighted()),
             Map.entry("Resume session", home.resumeHighlighted()),
+            Map.entry("Demo session", home.demoHighlighted()),
             Map.entry("Exit", home.exitHighlighted()))
         .filter(choice -> choice.getValue().get())
         .map(Map.Entry::getKey)
@@ -170,8 +247,10 @@ final class HomeViewModelTest {
   }
 
   private HomeViewModel home(LibraryChooser chooser) {
-    HomeViewModel home = new HomeViewModel(shell, sessionSetup, chooser, HOME);
+    HomeViewModel home =
+        new HomeViewModel(shell, sessionSetup, chooser, HOME, DemoLibrary.bundled());
     shell.declareShortcuts(Screen.HOME, home.shortcuts());
+    shell.declareShortcuts(Screen.SESSION_SETUP, sessionSetup.shortcuts());
     return home;
   }
 

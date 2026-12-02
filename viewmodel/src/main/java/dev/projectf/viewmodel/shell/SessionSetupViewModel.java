@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.IntFunction;
+import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -55,6 +56,7 @@ public final class SessionSetupViewModel {
   private final RandomGenerator random;
   private final RoundViewModel round;
   private final ReadOnlyObjectWrapper<@Nullable Path> library = new ReadOnlyObjectWrapper<>();
+  private final ReadOnlyBooleanWrapper demo = new ReadOnlyBooleanWrapper();
   private final ReadOnlyObjectWrapper<List<TreeRowViewModel>> tree =
       new ReadOnlyObjectWrapper<>(List.of());
   private final ReadOnlyObjectWrapper<List<String>> unreadable =
@@ -141,7 +143,14 @@ public final class SessionSetupViewModel {
   }
 
   public void open(Path chosen) {
-    openLibrary(chosen, Set.of());
+    demo.set(false);
+    openLibrary(chosen, deck -> false);
+  }
+
+  public void openDemo(Path demoLibrary) {
+    demo.set(true);
+    mode.set(Mode.REVIEW);
+    openLibrary(demoLibrary, deck -> true);
   }
 
   public void resume(Session session) {
@@ -150,10 +159,11 @@ public final class SessionSetupViewModel {
     quizCount.set(String.valueOf(session.quizCount()));
     hints.set(session.hints());
     hintWords.set(String.valueOf(session.hintWords()));
-    openLibrary(session.library(), Set.copyOf(session.decks()));
+    demo.set(false);
+    openLibrary(session.library(), Set.copyOf(session.decks())::contains);
   }
 
-  private void openLibrary(Path chosen, Set<Path> keep) {
+  private void openLibrary(Path chosen, Predicate<Path> keep) {
     library.set(chosen);
     tree.set(List.of());
     modePanel.set(false);
@@ -175,12 +185,13 @@ public final class SessionSetupViewModel {
   }
 
   public void rescan() {
-    scan(
+    Set<Path> selected =
         tree.get().stream()
             .flatMap(TreeRowViewModel::selectedDecks)
             .map(TreeRowViewModel::deckPath)
             .filter(Objects::nonNull)
-            .collect(Collectors.toSet()));
+            .collect(Collectors.toSet());
+    scan(selected::contains);
   }
 
   public void selectAll() {
@@ -237,7 +248,9 @@ public final class SessionSetupViewModel {
             hintWords.get().isEmpty()
                 ? Session.DEFAULT_HINT_WORDS
                 : Integer.parseInt(hintWords.get()));
-    shell.rememberSession(session);
+    if (!demo.get()) {
+      shell.rememberSession(session);
+    }
     if (mode.get() == Mode.REVIEW) {
       boolean shuffled = shuffle.get();
       round.start(
@@ -250,7 +263,19 @@ public final class SessionSetupViewModel {
 
   public ObservableStringValue libraryPath() {
     return Bindings.createStringBinding(
-        () -> library.get() == null ? "" : String.valueOf(library.get()), library);
+        () -> {
+          if (demo.get()) {
+            return shell.format("setup.demoLibrary");
+          }
+          return library.get() == null ? "" : String.valueOf(library.get());
+        },
+        shell.languageProperty(),
+        library,
+        demo);
+  }
+
+  public ObservableBooleanValue demo() {
+    return demo.getReadOnlyProperty();
   }
 
   public ObservableValue<List<TreeRowViewModel>> tree() {
@@ -477,7 +502,7 @@ public final class SessionSetupViewModel {
     return START_KEY;
   }
 
-  private void scan(Set<Path> keep) {
+  private void scan(Predicate<Path> keep) {
     Path root = library.get();
     if (root == null) {
       return;
@@ -494,7 +519,7 @@ public final class SessionSetupViewModel {
     });
   }
 
-  private void show(Library scanned, Set<Path> keep) {
+  private void show(Library scanned, Predicate<Path> keep) {
     Path root = scanned.root();
     List<TreeRowViewModel> rows =
         Stream.concat(

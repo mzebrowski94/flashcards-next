@@ -5,7 +5,7 @@ import dev.projectf.core.library.Category;
 import dev.projectf.core.library.Deck;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -123,11 +123,11 @@ public final class TreeRowViewModel {
     return checked.get() ? Stream.of(this) : Stream.empty();
   }
 
-  void restore(Set<Path> paths) {
+  void restore(Predicate<Path> keep) {
     if (isCategory()) {
-      children.forEach(child -> child.restore(paths));
+      children.forEach(child -> child.restore(keep));
     } else {
-      checked.set(paths.contains(deckPath));
+      checked.set(deckPath != null && keep.test(deckPath));
     }
   }
 

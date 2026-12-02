@@ -22,6 +22,9 @@ _Avoid_: parser, syntax.
 **Session**: a Library, the Decks selected in it and the chosen mode with its options; what Resume reopens.
 _Avoid_: run, study session, workspace.
 
+**Demo session**: a Session over the demo Library bundled with the app, opened from Home with every Deck selected and never remembered for Resume.
+_Avoid_: sample session, tutorial, trial.
+
 **Round**: one pass through a set of Cards taken from a Session's selected Decks, in the order they are shown.
 _Avoid_: game, pass, run.
 
@@ -51,3 +54,9 @@ _Avoid_: highlight, marked text.
 
 **Hint**: the first words of each paragraph, list item and code block of a Card's answer, shown before the whole answer when the Session has Hints on; the Session sets how many words.
 _Avoid_: preview, teaser, partial answer.
+
+**Model**: the language model the app talks to for its AI features, either connected or not.
+_Avoid_: AI, LLM, assistant, backend.
+
+**Follow-up**: a question the user asks the Model about a Card, together with the Model's reply.
+_Avoid_: question, chat message, prompt.

@@ -1,5 +1,6 @@
 package dev.projectf.viewmodel.shell;
 
+import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.round.Mode;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,32 +15,38 @@ public final class HomeViewModel {
 
   private static final String NEW_SESSION_KEY = "1";
   private static final String RESUME_KEY = "2";
-  private static final String EXIT_KEY = "3";
+  private static final String DEMO_KEY = "3";
+  private static final String EXIT_KEY = "4";
   private static final int NEW_SESSION = 0;
   private static final int RESUME = 1;
-  private static final int EXIT = 2;
+  private static final int DEMO = 2;
+  private static final int EXIT = 3;
 
   private final ShellViewModel shell;
   private final SessionSetupViewModel sessionSetup;
   private final LibraryChooser chooser;
   private final Path startFolder;
+  private final DemoLibrary demoLibrary;
   private final Highlight highlight;
 
   public HomeViewModel(
       ShellViewModel shell,
       SessionSetupViewModel sessionSetup,
       LibraryChooser chooser,
-      Path startFolder) {
+      Path startFolder,
+      DemoLibrary demoLibrary) {
     this.shell = shell;
     this.sessionSetup = sessionSetup;
     this.chooser = chooser;
     this.startFolder = startFolder;
+    this.demoLibrary = demoLibrary;
     highlight =
         new Highlight(
             NEW_SESSION,
             List.of(
                 new Highlight.Choice(this::newSession),
                 new Highlight.Choice(this::resume, () -> resumable() != null),
+                new Highlight.Choice(this::demo),
                 new Highlight.Choice(this::exit)));
     shell
         .screenProperty()
@@ -54,6 +61,7 @@ public final class HomeViewModel {
     return List.of(
         new Shortcut(List.of(NEW_SESSION_KEY), "home.newSession", this::newSession),
         new Shortcut(List.of(RESUME_KEY), "home.resume", this::resume),
+        new Shortcut(List.of(DEMO_KEY), "home.demo", this::demo),
         new Shortcut(List.of(EXIT_KEY), "home.exit", this::exit),
         highlight.arrows("Up", "Down"),
         new Shortcut(List.of("Enter"), "highlight.run", highlight::run));
@@ -70,6 +78,10 @@ public final class HomeViewModel {
     if (session != null) {
       sessionSetup.resume(session);
     }
+  }
+
+  public void demo() {
+    sessionSetup.openDemo(demoLibrary.copy());
   }
 
   public void exit() {
@@ -101,6 +113,10 @@ public final class HomeViewModel {
 
   public ObservableBooleanValue resumeHighlighted() {
     return highlight.on(RESUME);
+  }
+
+  public ObservableBooleanValue demoHighlighted() {
+    return highlight.on(DEMO);
   }
 
   public ObservableBooleanValue exitHighlighted() {
@@ -148,6 +164,10 @@ public final class HomeViewModel {
     return shell.text("home.resume");
   }
 
+  public ObservableStringValue demoText() {
+    return shell.text("home.demo");
+  }
+
   public ObservableStringValue exitText() {
     return shell.text("home.exit");
   }
@@ -158,6 +178,10 @@ public final class HomeViewModel {
 
   public String resumeKey() {
     return RESUME_KEY;
+  }
+
+  public String demoKey() {
+    return DEMO_KEY;
   }
 
   public String exitKey() {

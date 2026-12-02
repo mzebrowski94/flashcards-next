@@ -1,0 +1,8 @@
+# AFK runs of ai-ui-skeleton
+
+## 2026-12-02 23:01
+
+| Ticket | Outcome | Commit | Cost (USD) | Turns | Note |
+|---|---|---|---|---|---|
+| 03-demo-library-on-home | done | 0002df7 | 2.04 | 43 |  |
+| 04-model-port-and-mock-model | done | 8880629 | 1.28 | 26 |  |

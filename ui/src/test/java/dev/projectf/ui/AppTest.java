@@ -218,10 +218,16 @@ final class AppTest {
     home.add(highlighted(robot));
     robot.type(KeyCode.DOWN);
     home.add(highlighted(robot));
+    robot.type(KeyCode.DOWN);
+    home.add(highlighted(robot));
 
     assertThat(home)
         .extracting(Highlighted::node, Highlighted::ring)
-        .containsExactly(tuple("new-session", true), tuple("resume", true), tuple("exit", true));
+        .containsExactly(
+            tuple("new-session", true),
+            tuple("resume", true),
+            tuple("demo", true),
+            tuple("exit", true));
 
     openSessionSetup(robot);
     robot.press(KeyCode.CONTROL).type(KeyCode.A).release(KeyCode.CONTROL);
