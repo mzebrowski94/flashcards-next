@@ -1,5 +1,6 @@
 Type: task
-Status: ready-for-agent
+Status: resolved
+Session: 090c22e2-5e25-44f8-b349-041b719902fa
 Blocked by: 17
 
 # End-round confirmation: the accent follows the Highlight
@@ -17,3 +18,12 @@ On the Round, `Esc` asks "End this round?" with Cancel and End round. `Left` / `
 
 - A ViewModel test shows that after `Left` the confirmation says Cancel is the choice `Enter` runs, and after `Right` End round, if the View needs a new observable for the accent; otherwise the existing `cancelHighlighted()` / `endHighlighted()` tests cover it and no new test is added.
 - `CLAUDE.md` "Done" holds.
+
+## Answer
+
+- `ui.shell` `HighlightOutline.showWithAccent(choice, highlighted)` sets `:highlighted` like `show` and, with it, the style class: `Styles.ACCENT` while highlighted, `Styles.FLAT` otherwise. AtlantaFX's `.button.flat` and `.button.accent` differ only in looked-up colours and the drop shadow, never in padding or font, so swapping them moves and resizes nothing. The ring rules of `.button.key-button:highlighted` read the same `-color-button-*` colours, so the ring stays on the highlighted accent button.
+- The end-round confirmation (Cancel, End round) and the Round summary (Again / New quiz, Change materials, Main menu) use it for all their buttons. The summary had the same issue: Again kept the accent while the Highlight could leave it. Both Highlights start on the choice that had the accent before, so on opening both screens look as they did.
+- No new observable: the View binds the existing `endHighlighted()` / `cancelHighlighted()` and the summary's `…Highlighted()`, whose ViewModel tests cover the moves, so no ViewModel test was added.
+- `AppTest.theEndRoundAccentFollowsTheHighlightWithoutMovingAnything` opens the confirmation, presses `Left` then `Right`, and checks that the one `.accent` button follows the Highlight and that every `Region` in the dialog keeps its scene bounds.
+
+Next: the swap was checked headless only; the human judges by eye whether the flat Cancel next to the accented End round (and the reverse) reads well in both colour modes.

@@ -158,14 +158,12 @@ public final class RoundView {
   private static Node confirmation(RoundViewModel viewModel) {
     Button end = new KeyButton(viewModel.confirmKey(), viewModel.endText());
     end.setId("round-confirm-end");
-    end.getStyleClass().remove(Styles.FLAT);
-    end.getStyleClass().add(Styles.ACCENT);
     end.setOnAction(event -> viewModel.end());
-    HighlightOutline.show(end, viewModel.endHighlighted());
+    HighlightOutline.showWithAccent(end, viewModel.endHighlighted());
     Button cancel = new KeyButton(viewModel.endKey(), viewModel.cancelText());
     cancel.setId("round-confirm-cancel");
     cancel.setOnAction(event -> viewModel.cancelEnd());
-    HighlightOutline.show(cancel, viewModel.cancelHighlighted());
+    HighlightOutline.showWithAccent(cancel, viewModel.cancelHighlighted());
     HBox buttons = new HBox(10, cancel, end);
     buttons.setAlignment(Pos.CENTER_RIGHT);
     VBox panel = new VBox(18, label(viewModel.confirmQuestion(), "confirm-question"), buttons);

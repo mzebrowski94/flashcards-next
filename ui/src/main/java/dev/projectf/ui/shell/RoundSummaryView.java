@@ -1,6 +1,5 @@
 package dev.projectf.ui.shell;
 
-import atlantafx.base.theme.Styles;
 import dev.projectf.viewmodel.shell.CoveredDeck;
 import dev.projectf.viewmodel.shell.RoundSummaryViewModel;
 import java.util.List;
@@ -98,18 +97,16 @@ public final class RoundSummaryView {
   private static Node buttons(RoundSummaryViewModel viewModel) {
     Button again = new KeyButton(viewModel.againKey(), viewModel.againText());
     again.setId("summary-again");
-    again.getStyleClass().remove(Styles.FLAT);
-    again.getStyleClass().add(Styles.ACCENT);
     again.setOnAction(event -> viewModel.again());
-    HighlightOutline.show(again, viewModel.againHighlighted());
+    HighlightOutline.showWithAccent(again, viewModel.againHighlighted());
     Button change = new KeyButton(viewModel.changeMaterialsKey(), viewModel.changeMaterialsText());
     change.setId("summary-change-materials");
     change.setOnAction(event -> viewModel.changeMaterials());
-    HighlightOutline.show(change, viewModel.changeMaterialsHighlighted());
+    HighlightOutline.showWithAccent(change, viewModel.changeMaterialsHighlighted());
     Button menu = new KeyButton(viewModel.mainMenuKey(), viewModel.mainMenuText());
     menu.setId("summary-main-menu");
     menu.setOnAction(event -> viewModel.mainMenu());
-    HighlightOutline.show(menu, viewModel.mainMenuHighlighted());
+    HighlightOutline.showWithAccent(menu, viewModel.mainMenuHighlighted());
     HBox buttons = new HBox(22, again, change, menu);
     buttons.setAlignment(Pos.CENTER);
     return buttons;

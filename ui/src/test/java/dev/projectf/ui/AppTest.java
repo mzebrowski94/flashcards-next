@@ -247,6 +247,40 @@ final class AppTest {
     assertThat(moved).extracting(placements -> placements).containsOnly(still);
   }
 
+  @Test
+  void theEndRoundAccentFollowsTheHighlightWithoutMovingAnything(FxRobot robot)
+      throws TimeoutException {
+    openSessionSetup(robot);
+    robot.press(KeyCode.CONTROL).type(KeyCode.A).release(KeyCode.CONTROL);
+    robot.type(KeyCode.ENTER);
+    robot.type(KeyCode.ESCAPE);
+    Node dialog = robot.lookup("#round-confirmation").query();
+    List<String> opened = scenePlacements(robot, dialog);
+    List<List<String>> accented = new ArrayList<>();
+    List<List<String>> moved = new ArrayList<>();
+    accented.add(accented(robot));
+    robot.type(KeyCode.LEFT);
+    accented.add(accented(robot));
+    moved.add(scenePlacements(robot, dialog));
+    robot.type(KeyCode.RIGHT);
+    accented.add(accented(robot));
+    moved.add(scenePlacements(robot, dialog));
+
+    assertThat(accented)
+        .extracting(ids -> ids)
+        .containsExactly(
+            List.of("round-confirm-end"),
+            List.of("round-confirm-cancel"),
+            List.of("round-confirm-end"));
+    assertThat(moved).extracting(placements -> placements).containsOnly(opened);
+  }
+
+  private static List<String> accented(FxRobot robot) {
+    return robot.lookup("#round-confirmation .button.accent").queryAll().stream()
+        .map(Node::getId)
+        .toList();
+  }
+
   private static Highlighted highlighted(FxRobot robot) {
     PseudoClass highlighted = PseudoClass.getPseudoClass("highlighted");
     Node node =
