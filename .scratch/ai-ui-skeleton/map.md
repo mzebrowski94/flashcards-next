@@ -30,6 +30,7 @@ On `main`, the Round has an AI panel with four AI actions (Ask, Translate, Mnemo
 <!-- the index: one line per closed ticket, enough to judge relevance, then zoom the link for the detail the ticket holds -->
 
 - [Demo session on Home](issues/03-demo-library-on-home.md): Home `3` opens the bundled demo Library (`DemoLibrary` port in `core`, copied to a temp folder) in Session setup, all Decks selected, Review; never remembered; `SessionSetupViewModel.demo()` marks it for ticket 05.
+- [Model port and the mock Model](issues/04-model-port-and-mock-model.md): `Model` port in `core.model` (blocking, `ModelException`, `FollowUp` record); `Model.none()` and `Model.mock()` (1.5 s, canned replies for the demo Cards, templates otherwise, "fail" fails a Follow-up).
 
 ## Not yet specified
 

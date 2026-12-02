@@ -54,3 +54,9 @@ _Avoid_: highlight, marked text.
 
 **Hint**: the first words of each paragraph, list item and code block of a Card's answer, shown before the whole answer when the Session has Hints on; the Session sets how many words.
 _Avoid_: preview, teaser, partial answer.
+
+**Model**: the language model the app talks to for its AI features, either connected or not.
+_Avoid_: AI, LLM, assistant, backend.
+
+**Follow-up**: a question the user asks the Model about a Card, together with the Model's reply.
+_Avoid_: question, chat message, prompt.
