@@ -1,0 +1,42 @@
+# AI UI skeleton
+
+## Destination
+
+On `main`, the Round has an AI panel with four AI actions (Ask, Translate, Mnemonic, Condense) working against a mock Model, with its disconnected, loading and error states and AI results kept per Card for the app run; Home has a "Demo session – AI features" entry. [Backend handoff](backend-handoff.md) is ready to feed the session that specifies the real Model backend. No real model is called.
+
+## Notes
+
+- **Execution override**, as in [UI skeleton](../ui-skeleton/map.md): this map carries implementation. `Status: ready-for-human` tickets are HITL, worked with the human through `/wayfinder`; `Status: ready-for-agent` tickets are for `/afk`. Each ticket body is its spec.
+- **Standing conventions.** The Notes of [UI skeleton](../ui-skeleton/map.md) still hold: i18n through the PL and EN bundles, keyboard rules (digits for choices, plain keys do not fire while typing, key badges), testing (ViewModel tests for what a user sees, headless TestFX only where wiring is the risk), state in `state.properties` is not configuration, a new dependency only in a HITL ticket. The design tokens are in [Look and feel](../ui-skeleton/issues/02-look-and-feel-prototype.md); the AI panel's own look is the answer of [AI panel look and feel](issues/02-ai-panel-prototype.md).
+- **Product language.** Each term goes into `GLOSSARY.md` in the commit that first uses it.
+  - **Model**: the language model the app talks to; connected or not.
+  - **AI panel**: the bottom panel of the Round that holds the AI actions.
+  - **AI action**: one button of the AI panel: Ask, Translate, Mnemonic, Condense.
+  - **Condensed answer**: the answer shortened to its key points. Never "summary" (that is the Round summary).
+  - **Translation**: the answer in the other language (PL or EN).
+  - **Mnemonic**: a short memory aid for the Card.
+  - **Follow-up**: a question the user asks the Model about the Card, with its reply. Never "question" (that is the Card's).
+  - **AI results**: everything AI actions produced for one Card.
+  - **Demo session**: the Session over the bundled demo Library, whose Model is always the mock.
+  - UI words, EN / PL: "AI" panel title; "Ask" / "Zapytaj", "Translate" / "Przetłumacz", "Mnemonic" / "Mnemotechnika", "Condense" / "Skróć"; tabs "Answer" / "Odpowiedź", "Condensed" / "Skrót", "Translation" / "Tłumaczenie"; "Demo session – AI features" / "Sesja demo – funkcje AI". Tickets may refine wording.
+- **Keys on the Round**, added to the ui-skeleton table: `0` collapses or expands the AI panel; `1` Ask, `2` Translate, `3` Mnemonic, `4` Condense. Home: `1` New session, `2` Resume, `3` Demo session, `4` Exit.
+- **The Model port** lives in `core`, blocking, one method per AI action; ViewModels call it off the UI thread with the existing executor and `UiThread`. Adapters: `NoModel` (disconnected) and `MockModel` (canned replies after a delay, no `Thread.sleep`: `AntiSlopRulesTest` bans it). Normal Sessions use the Model the configuration names ([First configuration key: the Model connection](issues/01-first-configuration-key.md); `NoModel` until then); the Demo session always uses `MockModel`.
+- **AI results lifetime.** In memory for the app run, keyed by Card: they survive "Again", "New quiz" and going back with `←`; never written to disk.
+- **When AI actions run.** Only once the whole answer shows (after the Hint step with Hints on). A request keeps running when the user leaves its Card and its result lands on that Card. The loading animation shows only while the shown Card has a pending request. One pending request per AI action per Card; the others stay usable. A failed request shows a short error with a retry.
+- **Backend handoff.** Every ticket that settles something the backend will implement against (port signatures, what each AI action sends, config keys, failure handling) appends it to [backend-handoff.md](backend-handoff.md) in its own commit.
+
+## Decisions so far
+
+<!-- the index: one line per closed ticket, enough to judge relevance, then zoom the link for the detail the ticket holds -->
+
+## Not yet specified
+
+- Follow-ups after the human's hand test of the AFK run (wording, spacing, how the panel fits the minimum window height of 640 with a long answer and a chat).
+- Whether the chat and the AI panel need their own scroll or size limits once real replies are longer than the mock's.
+
+## Out of scope
+
+- The real Model backend: provider choice, HTTP client, prompts, API keys and secrets, streaming, cost limits. A separate session, fed by [backend-handoff.md](backend-handoff.md).
+- A Settings screen for Model parameters (a later stage, per the human).
+- Writing AI results to disk, or any cache across app runs.
+- Translating the question, and languages other than PL and EN.

@@ -1,0 +1,29 @@
+# Backend handoff: AI features
+
+Context for the session that specifies the real Model backend. The UI skeleton ([map](map.md)) builds everything up to a `core` port, with a mock behind it. Tickets append facts here as they settle them; the newest facts win.
+
+## The human's brief (2026-12-02)
+
+- AI features are reached from the Round, in a bottom panel above the row of navigation buttons.
+- The Model connection is configured in a `.properties` file for now; a Settings screen for its parameters comes later.
+- With no Model connection the panel starts collapsed; expanded, it says a connection is required.
+- Large buttons with icons, one per feature. While waiting for a reply: an animated border on the panel and a spinning gear in its corner.
+- AI results stay on a Card for the app run: going back to a Card shows them again.
+- Features:
+  - **Ask** (Follow-ups): a chat under the answer to ask the Model about details.
+  - **Translate**: the answer in the other language; the button shows the target language's flag.
+  - **Mnemonic**: a short memory aid for the Card.
+  - **Condense**: the answer shortened to its key points, shown in a "Condensed" tab beside "Answer"; the tab appears after first use.
+- A Demo session with 2 Categories of 5 Cards ("Java", "Best Practices") and mocked replies, so everything can be tried with no Model.
+
+## Decided while charting (2026-12-02)
+
+- **Port.** `core`, blocking, one method per AI action, plus whether the Model is connected. Inputs are the `Card` (question, Markdown answer, Deck, Category path); Translate also takes the target `Locale` (PL or EN); a Follow-up also takes the earlier Follow-ups on that Card and the new question. Every reply is Markdown text. Callers run it off the UI thread.
+- **Failure.** A call can fail; the UI shows a short error with a retry. The port's failure type is set by [Model port and the mock Model](issues/04-model-port-and-mock-model.md).
+- **Concurrency.** One pending request per AI action per Card; requests for different Cards and actions may overlap. Leaving a Card does not cancel its requests.
+- **Configuration.** ADR 0001 applies: the first key brings the binder. Keys proposed: `model.provider` (`none` | `mock`, later the real providers), `model.endpoint`, `model.name`. Override file next to `state.properties` (`%APPDATA%\Flashcards\config.properties` on Windows). No API key key yet: where secrets live is a backend decision.
+- **Results** are not persisted across app runs.
+
+## Facts from the tickets
+
+<!-- each ticket appends: what it built that the backend implements against or must respect -->
