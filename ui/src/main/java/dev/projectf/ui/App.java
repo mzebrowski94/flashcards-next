@@ -8,6 +8,7 @@ import static dev.projectf.viewmodel.shell.Screen.SESSION_SETUP;
 import atlantafx.base.theme.NordDark;
 import atlantafx.base.theme.NordLight;
 import dev.projectf.core.library.CardFormat;
+import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.library.LibraryScanner;
 import dev.projectf.ui.fx.FxLibraryChooser;
 import dev.projectf.ui.fx.FxSystemColourScheme;
@@ -95,7 +96,11 @@ public final class App extends Application {
             round);
     HomeViewModel home =
         new HomeViewModel(
-            viewModel, sessionSetup, chooser, Path.of(System.getProperty("user.home")));
+            viewModel,
+            sessionSetup,
+            chooser,
+            Path.of(System.getProperty("user.home")),
+            DemoLibrary.bundled());
     viewModel.declareShortcuts(HOME, home.shortcuts());
     viewModel.declareShortcuts(SESSION_SETUP, sessionSetup.shortcuts());
     Parent root =

@@ -18,6 +18,7 @@ import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2OutlinedAL;
+import org.kordamp.ikonli.material2.Material2OutlinedMZ;
 
 public final class HomeView {
 
@@ -76,12 +77,25 @@ public final class HomeView {
     Tooltip reason = new Tooltip();
     reason.textProperty().bind(viewModel.resumeReason());
     Tooltip.install(resumeHolder, reason);
+    Button demo = menuRow(Material2OutlinedMZ.SCIENCE, viewModel.demoText(), viewModel.demoKey());
+    demo.setId("demo");
+    demo.setOnAction(event -> viewModel.demo());
+    HighlightOutline.show(demo, viewModel.demoHighlighted());
     Button exit =
         menuRow(Material2OutlinedAL.EXIT_TO_APP, viewModel.exitText(), viewModel.exitKey());
     exit.setId("exit");
     exit.setOnAction(event -> viewModel.exit());
     HighlightOutline.show(exit, viewModel.exitHighlighted());
-    VBox menu = new VBox(4, newSession, new Separator(), resumeHolder, new Separator(), exit);
+    VBox menu =
+        new VBox(
+            4,
+            newSession,
+            new Separator(),
+            resumeHolder,
+            new Separator(),
+            demo,
+            new Separator(),
+            exit);
     menu.getStyleClass().add("panel");
     menu.setPrefWidth(COLUMN_WIDTH);
     menu.setMaxWidth(COLUMN_WIDTH);

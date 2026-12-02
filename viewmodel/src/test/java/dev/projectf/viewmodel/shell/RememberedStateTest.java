@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import dev.projectf.core.library.Card;
 import dev.projectf.core.library.Deck;
+import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.library.Library;
 import dev.projectf.core.round.Mode;
 import java.io.IOException;
@@ -194,7 +195,8 @@ final class RememberedStateTest {
   }
 
   private HomeViewModel home(ShellViewModel shell, SessionSetupViewModel setup) {
-    HomeViewModel home = new HomeViewModel(shell, setup, this::choose, Path.of("home"));
+    HomeViewModel home =
+        new HomeViewModel(shell, setup, this::choose, Path.of("home"), DemoLibrary.bundled());
     shell.declareShortcuts(Screen.HOME, home.shortcuts());
     return home;
   }

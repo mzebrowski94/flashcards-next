@@ -22,6 +22,9 @@ _Avoid_: parser, syntax.
 **Session**: a Library, the Decks selected in it and the chosen mode with its options; what Resume reopens.
 _Avoid_: run, study session, workspace.
 
+**Demo session**: a Session over the demo Library bundled with the app, opened from Home with every Deck selected and never remembered for Resume.
+_Avoid_: sample session, tutorial, trial.
+
 **Round**: one pass through a set of Cards taken from a Session's selected Decks, in the order they are shown.
 _Avoid_: game, pass, run.
 
