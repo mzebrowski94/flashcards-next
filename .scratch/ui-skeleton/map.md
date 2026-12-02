@@ -44,6 +44,7 @@ A working end-to-end UI skeleton on `main`: from the Home screen the user picks 
 - [Arrow keys between menu choices](issues/14-arrow-keys-between-choices.md): `viewmodel` `Highlight` (reset, `arrows(back, forward)` as one `Shortcut`, `run`, `on(i)`) on Home, the end-round confirmation and the summary; `Shortcut` actions receive the keys pressed; `ui` `HighlightOutline` sets `:highlighted`, an accent ring in `app.css`
 - [Session setup by keyboard: Space in the tree, arrows between panels](issues/15-session-setup-by-keyboard.md): the tree takes `Space` in an event filter, since `TreeViewBehavior` deselects first; `Shortcut` has an `active` condition; `SessionSetupViewModel.modePanel()` and a `Highlight` over the mode panel, `Right`/`Left` switch panels; `ui` `PanelFocus` keeps the focus and `modePanel` in step
 - [Select and copy the question and the answer](issues/16-select-and-copy-card-text.md): `ui.shell` `PlainText` maps a range over the answer's blocks to plain text (rows on their own lines with markers), `SelectableFlow` draws `TextFlow.getRangeShape` behind each block, `TextSelection` drags, double-clicks words and copies on `Ctrl+C`; the question is now a `Text` rebuilt per Card
+- [A subtle Highlight ring that does not move the layout](issues/17-subtle-highlight-ring.md): `:highlighted` is a 1px `-app-highlight-ring` plus an `-app-surface` gap as background layers at insets -3/-2, per kind at the end of `app.css`; containers set `-app-surface`; the tree's selected row fades without focus
 
 ## Not yet specified
 

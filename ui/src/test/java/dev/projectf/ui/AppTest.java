@@ -1,6 +1,7 @@
 package dev.projectf.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import atlantafx.base.theme.NordDark;
 import atlantafx.base.theme.NordLight;
@@ -10,6 +11,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Properties;
@@ -17,6 +19,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import javafx.application.Application;
+import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
@@ -26,6 +29,9 @@ import javafx.scene.control.TreeView;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
+import javafx.scene.layout.BackgroundFill;
+import javafx.scene.layout.Region;
+import javafx.scene.paint.Color;
 import javafx.scene.text.TextFlow;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
@@ -200,6 +206,71 @@ final class AppTest {
                 .queryAllAs(javafx.scene.shape.Path.class))
         .extracting(path -> path.getElements().isEmpty())
         .containsExactly(false, false, false);
+  }
+
+  @Test
+  void theHighlightShowsARingOnHomeAndInTheModePanelWithoutMovingAnything(FxRobot robot)
+      throws TimeoutException {
+    List<Highlighted> home = new ArrayList<>();
+    robot.type(KeyCode.UP, KeyCode.UP);
+    home.add(highlighted(robot));
+    robot.type(KeyCode.DOWN);
+    home.add(highlighted(robot));
+    robot.type(KeyCode.DOWN);
+    home.add(highlighted(robot));
+
+    assertThat(home)
+        .extracting(Highlighted::node, Highlighted::ring)
+        .containsExactly(tuple("new-session", true), tuple("resume", true), tuple("exit", true));
+
+    openSessionSetup(robot);
+    robot.press(KeyCode.CONTROL).type(KeyCode.A).release(KeyCode.CONTROL);
+    Node modes = robot.lookup("#mode-panel").query();
+    List<String> still = scenePlacements(robot, modes);
+    List<Highlighted> panel = new ArrayList<>();
+    List<List<String>> moved = new ArrayList<>();
+    robot.type(KeyCode.RIGHT);
+    for (int choice = 0; choice < 5; choice++) {
+      panel.add(highlighted(robot));
+      moved.add(scenePlacements(robot, modes));
+      robot.type(KeyCode.DOWN);
+    }
+
+    assertThat(panel)
+        .extracting(Highlighted::node, Highlighted::ring)
+        .containsExactly(
+            tuple("mode-header", true),
+            tuple("shuffle-row", true),
+            tuple("mode-header", true),
+            tuple("quiz-count", true),
+            tuple("start", true));
+    assertThat(moved).extracting(placements -> placements).containsOnly(still);
+  }
+
+  private static Highlighted highlighted(FxRobot robot) {
+    PseudoClass highlighted = PseudoClass.getPseudoClass("highlighted");
+    Node node =
+        robot
+            .lookup((Node candidate) ->
+                candidate.isVisible() && candidate.getPseudoClassStates().contains(highlighted))
+            .query();
+    String name = node.getId() != null ? node.getId() : node.getStyleClass().getLast();
+    return new Highlighted(name, drawsVisibleRingOutside(node));
+  }
+
+  private record Highlighted(String node, boolean ring) {}
+
+  private static boolean drawsVisibleRingOutside(Node node) {
+    BackgroundFill ring = ((Region) node).getBackground().getFills().getFirst();
+    return ring.getInsets().getTop() < 0
+        && ring.getFill() instanceof Color color
+        && color.getOpacity() > 0;
+  }
+
+  private static List<String> scenePlacements(FxRobot robot, Node panel) {
+    return robot.from(panel).lookup((Node node) -> node instanceof Region).queryAll().stream()
+        .map(node -> node.getClass().getSimpleName() + node.localToScene(node.getLayoutBounds()))
+        .toList();
   }
 
   private static TreeView<TreeRowViewModel> openSessionSetup(FxRobot robot)

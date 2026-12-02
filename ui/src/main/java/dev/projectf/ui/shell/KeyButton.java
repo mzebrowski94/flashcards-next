@@ -16,7 +16,7 @@ public final class KeyButton extends Button {
     HBox graphic = new HBox(8, new KeyBadge(key), label);
     graphic.setAlignment(Pos.CENTER_LEFT);
     setGraphic(graphic);
-    getStyleClass().add(Styles.FLAT);
+    getStyleClass().addAll(Styles.FLAT, "key-button");
     accessibleTextProperty().bind(text);
   }
 }

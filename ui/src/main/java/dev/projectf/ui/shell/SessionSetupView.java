@@ -38,7 +38,8 @@ public final class SessionSetupView {
   private static final double MODE_PANEL_MIN_WIDTH = 380;
   private static final double QUIZ_FIELD_WIDTH = 70;
   private static final String CHOSEN_CARD =
-      "-fx-border-color: -color-accent-emphasis; -fx-background-color: -color-accent-subtle;";
+      "-fx-border-color: -color-accent-emphasis; -fx-background-color: -color-accent-subtle;"
+          + " -app-surface: -color-accent-subtle;";
   private static final String CHOSEN_PILL =
       "-fx-background-color: -color-accent-emphasis; -fx-text-fill: white;";
 

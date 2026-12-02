@@ -1,5 +1,5 @@
 Type: task
-Status: ready-for-agent
+Status: resolved
 Blocked by: 15
 
 # A subtle Highlight ring that does not move the layout
@@ -28,3 +28,13 @@ The human chose to keep the ViewModel `Highlight` (over moving to native JavaFX 
 
 - A headless TestFX test in `AppTest` (the only class on the TestFX allowlist) moves the Highlight with the arrows on Home and in the mode panel and shows that the highlighted node's computed ring is not transparent and that no node in the mode panel changes its layout bounds.
 - `CLAUDE.md` "Done" holds.
+
+## Answer
+
+- `app.css` draws `:highlighted` as two background layers in front of the node's own: a 1px ring `-app-highlight-ring` (accent at 50 % in light, `#818cf8` at 60 % in dark) at insets `-3`, then a gap in `-app-surface` at `-2`. No border, so no node's insets or size change. The rules sit at the end of `app.css`, so they win over the equally specific state rules above them (the cause of the transparent ring on Home and the mode headers).
+- Each highlightable kind repeats its own layers after the two, per state: `.button.menu-row`, `.button.mode-header` and `.shuffle-row`, `.button.start`, `.text-field` (AtlantaFX `-color-input-*`), and `.button.key-button` (AtlantaFX `-color-button-*` for normal, hover, focused, hover+focused, armed). `KeyButton` now carries the `key-button` style class. A new highlightable kind needs its own rule.
+- `-app-surface` is the colour a node sits on, a looked-up colour inherited down the tree: `-color-bg-default` at the root, `.panel`, `.overlay-panel` and `.mode-card`; `-color-bg-subtle` on `.content`; `-color-accent-subtle` on the chosen mode card (its inline style). A new container with another background sets it too, or the gap shows as a frame.
+- The tree's selected row is `-color-accent-subtle` only while the tree has the focus, `-color-bg-subtle` otherwise.
+- `AppTest.theHighlightShowsARingOnHomeAndInTheModePanelWithoutMovingAnything` checks the first background layer of each highlighted node on Home and in the mode panel (outside the node, not transparent) and that every `Region` in the mode panel keeps its scene bounds. With the old `-fx-border-insets: -4` ring on the mode header it fails.
+
+Next: the ring was checked headless only through its computed background, not by eye; the human judges whether 1px at that tint is visible enough in both modes.

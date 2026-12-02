@@ -13,6 +13,8 @@
   -color-accent-muted: #eef2ff;
   -app-accent-hover: #4338ca;
   -app-fg-on-accent: white;
+  -app-highlight-ring: rgba(79, 70, 229, 0.5);
+  -app-surface: -color-bg-default;
   -fx-font-family: "Segoe UI";
   -fx-font-size: 15px;
 }
@@ -28,6 +30,7 @@
   -color-accent-subtle: #3a3f66;
   -color-accent-muted: #3a3f66;
   -app-accent-hover: #818cf8;
+  -app-highlight-ring: rgba(129, 140, 248, 0.6);
 }
 
 .ikonli-font-icon.icon-18 { -fx-icon-size: 18px; }
@@ -81,7 +84,7 @@
 .toggle-button.mode-toggle .ikonli-font-icon { -fx-icon-color: -color-fg-default; }
 .toggle-button.mode-toggle:selected .ikonli-font-icon { -fx-icon-color: -color-accent-fg; }
 
-.content { -fx-background-color: -color-bg-subtle; }
+.content { -fx-background-color: -color-bg-subtle; -app-surface: -color-bg-subtle; }
 
 .key-badge {
   -fx-background-color: -color-bg-default;
@@ -100,6 +103,7 @@
 .overlay { -fx-background-color: rgba(46, 52, 64, 0.45); }
 
 .overlay-panel {
+  -app-surface: -color-bg-default;
   -fx-background-color: -color-bg-default;
   -fx-background-radius: 16;
   -fx-padding: 18;
@@ -114,6 +118,7 @@
 .muted { -fx-text-fill: -color-fg-muted; }
 
 .panel {
+  -app-surface: -color-bg-default;
   -fx-background-color: -color-bg-default;
   -fx-background-radius: 16;
   -fx-border-color: -color-border-default;
@@ -136,24 +141,6 @@
 
 .button.menu-row:hover,
 .button.menu-row:focused { -fx-background-color: -color-accent-subtle; }
-
-/* A menu's Highlight: an accent ring outside the button, so the layout does not move. */
-.button:highlighted {
-  -fx-border-color: -color-accent-emphasis;
-  -fx-border-width: 2;
-  -fx-border-insets: -4;
-  -fx-border-radius: 10;
-}
-
-.button.menu-row:highlighted { -fx-border-radius: 14; }
-
-.shuffle-row:highlighted,
-.text-field:highlighted {
-  -fx-border-color: -color-accent-emphasis;
-  -fx-border-width: 2;
-  -fx-border-insets: -4;
-  -fx-border-radius: 8;
-}
 
 .menu-row .menu-label { -fx-font-size: 19px; -fx-font-weight: 600; }
 
@@ -180,7 +167,10 @@
   -fx-padding: 7 10;
 }
 
-.deck-tree .tree-row:selected { -fx-background-color: -color-accent-subtle; }
+/* The selected row is the indicator only while the tree has the keys; with the keys in the mode
+   panel it fades, so the Highlight there is the one current thing. */
+.deck-tree .tree-row:selected { -fx-background-color: -color-bg-subtle; }
+.deck-tree:focused .tree-row:selected { -fx-background-color: -color-accent-subtle; }
 .deck-tree .tree-row:selected .label { -fx-text-fill: -color-fg-default; }
 .deck-tree .tree-row .tree-name { -fx-font-size: 15px; }
 .deck-tree .tree-row:category .tree-name { -fx-font-size: 16px; -fx-font-weight: bold; }
@@ -196,6 +186,7 @@
 }
 
 .mode-card {
+  -app-surface: -color-bg-default;
   -fx-background-color: -color-bg-default;
   -fx-background-radius: 14;
   -fx-border-color: -color-border-default;
@@ -305,3 +296,75 @@
 .summary-deck { -fx-padding: 6 4; }
 .summary-deck-path { -fx-font-size: 17px; -fx-text-fill: -color-fg-muted; }
 .summary-deck-name { -fx-font-size: 17px; -fx-font-weight: bold; }
+
+/* A Highlight: a 1px ring 2px outside the node, drawn as two background layers with negative
+   insets the way AtlantaFX draws :focused, so it adds nothing to the node's insets and nothing
+   moves. A border would: its widths count into the insets. The gap layer is the colour of the
+   surface the node sits on (-app-surface), so the ring also reads on transparent nodes. Each rule
+   repeats the node's own layers after the two, since a later rule replaces the whole list. */
+.button.menu-row:highlighted {
+  -fx-background-color: -app-highlight-ring, -app-surface, transparent;
+  -fx-background-insets: -3, -2, 0;
+  -fx-background-radius: 15, 14, 12;
+}
+
+.button.menu-row:highlighted:hover,
+.button.menu-row:highlighted:focused {
+  -fx-background-color: -app-highlight-ring, -app-surface, -color-accent-subtle;
+}
+
+.shuffle-row:highlighted,
+.button.mode-header:highlighted {
+  -fx-background-color: -app-highlight-ring, -app-surface;
+  -fx-background-insets: -3, -2;
+  -fx-background-radius: 9, 8;
+}
+
+.button.start:highlighted {
+  -fx-background-color: -app-highlight-ring, -app-surface, -color-accent-emphasis;
+  -fx-background-insets: -3, -2, 0;
+  -fx-background-radius: 15, 14, 12;
+}
+
+.button.start:highlighted:hover {
+  -fx-background-color: -app-highlight-ring, -app-surface, -app-accent-hover;
+}
+
+.text-field:highlighted {
+  -fx-background-color: -app-highlight-ring, -app-surface, -color-input-border, -color-input-bg;
+  -fx-background-insets: -3, -2, 0, 1;
+  -fx-background-radius: 4, 3, 1, 0;
+}
+
+.text-field:highlighted:focused {
+  -fx-background-color:
+    -app-highlight-ring, -app-surface, -color-input-border-focused, -color-input-bg-focused;
+}
+
+/* The AtlantaFX buttons (KeyButton, flat or accent) of the end-round confirmation and the
+   summary: their state rules, with the two layers in front. */
+.button.key-button:highlighted {
+  -fx-background-color: -app-highlight-ring, -app-surface, -color-button-border, -color-button-bg;
+  -fx-background-insets: -3, -2, 0, 1;
+  -fx-background-radius: 4, 3, 1, 0;
+}
+
+.button.key-button:highlighted:hover {
+  -fx-background-color:
+    -app-highlight-ring, -app-surface, -color-button-border-hover, -color-button-bg-hover;
+}
+
+.button.key-button:highlighted:focused {
+  -fx-background-color:
+    -app-highlight-ring, -app-surface, -color-button-border-focused, -color-button-bg-focused;
+}
+
+.button.key-button:highlighted:hover:focused {
+  -fx-background-color:
+    -app-highlight-ring, -app-surface, -color-button-border-focused, -color-button-bg-hover;
+}
+
+.button.key-button:highlighted:armed {
+  -fx-background-color:
+    -app-highlight-ring, -app-surface, -color-button-border-pressed, -color-button-bg-pressed;
+}
