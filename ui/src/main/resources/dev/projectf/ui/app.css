@@ -470,3 +470,23 @@
 }
 
 .mnemonic-caption { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -color-fg-muted; }
+
+.answer-tab-bar { -fx-border-color: transparent transparent -color-border-default transparent; }
+
+.button.answer-tab,
+.button.answer-tab:hover,
+.button.answer-tab:focused,
+.button.answer-tab:armed {
+  -fx-background-color: transparent;
+  -fx-background-insets: 0;
+  -fx-border-color: transparent;
+  -fx-border-width: 0 0 2 0;
+  -fx-padding: 4 12 6 12;
+  -fx-font-size: 15px;
+  -fx-font-weight: 600;
+  -fx-text-fill: -color-fg-muted;
+}
+
+.button.answer-tab:hover { -fx-text-fill: -color-fg-default; }
+
+.button.answer-tab:highlighted { -fx-border-color: -color-accent-emphasis; -fx-text-fill: -color-fg-default; }

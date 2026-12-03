@@ -72,3 +72,6 @@ _Avoid_: cache, history, AI output.
 
 **Mnemonic**: a short memory aid for a Card, written by the Model and shown under its answer.
 _Avoid_: tip, hint, summary.
+
+**Condensed answer**: a Card's answer shortened to its key points by the Model, shown in the answer card under its own tab, "Condensed", beside the "Answer" tab.
+_Avoid_: summary (that is the Round summary), short answer, abstract.

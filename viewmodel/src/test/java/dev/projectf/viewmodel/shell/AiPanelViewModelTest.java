@@ -126,7 +126,7 @@ final class AiPanelViewModelTest {
             tuple(false, "", "", false, false, ""),
             tuple(false, "", "", false, false, ""),
             tuple(false, "", "Done", false, false, "Mnemonic of What is the heap?"));
-    assertThat(ai.landings().get()).isZero();
+    assertThat(ai.landings(AiAction.MNEMONIC).get()).isZero();
   }
 
   @Test
@@ -135,13 +135,13 @@ final class AiPanelViewModelTest {
     press("Space");
     press("3");
     answerRequests();
-    int landings = ai.landings().get();
+    int landings = ai.landings(AiAction.MNEMONIC).get();
     press("Space");
 
     summary.again();
     press("Space");
 
-    assertThat(List.of(landings, ai.landings().get())).containsExactly(1, 1);
+    assertThat(List.of(landings, ai.landings(AiAction.MNEMONIC).get())).containsExactly(1, 1);
     assertThat(ai.mnemonic().get()).isEqualTo("Mnemonic of What is the heap?");
   }
 
@@ -187,6 +187,98 @@ final class AiPanelViewModelTest {
             tuple("Mnemonic failed: the Model did not answer.", "The Model is down.", false, ""),
             tuple("", "", true, ""),
             tuple("", "", false, "Mnemonic of What is the heap?"));
+  }
+
+  @Test
+  void theCondensedTabAppearsAndOpensWhenItsReplyLandsAndWaitsForTheWholeAnswer() {
+    startWithHints(MEMORY);
+    press("Space");
+    Tabs hint = tabs();
+    press("Space");
+    press("4");
+    Tabs asking = tabs();
+
+    answerRequests();
+    Tabs landed = tabs();
+    press("Space");
+    summary.again();
+    press("Space");
+    Tabs againHint = tabs();
+    press("Space");
+
+    assertThat(List.of(hint, asking, landed, againHint, tabs()))
+        .extracting(Tabs::tabs, Tabs::selected, Tabs::reply)
+        .containsExactly(
+            tuple(List.of(), AnswerTab.ANSWER, ""),
+            tuple(List.of(), AnswerTab.ANSWER, ""),
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.CONDENSED),
+                AnswerTab.CONDENSED,
+                "Condensed What is the heap?"),
+            tuple(List.of(), AnswerTab.ANSWER, ""),
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.CONDENSED),
+                AnswerTab.CONDENSED,
+                "Condensed What is the heap?"));
+    assertThat(ai.landings(AiAction.CONDENSE).get()).isEqualTo(1);
+  }
+
+  @Test
+  void aCondensedAnswerLandingWhileAnotherCardIsShownLeavesItsCardOnTheAnswerTab() {
+    start(true, MEMORY, LISTS);
+    press("Space");
+    press("4");
+    press("Space");
+    press("Space");
+
+    answerRequests();
+    Tabs otherCard = tabs();
+    press("Left");
+
+    assertThat(List.of(otherCard, tabs()))
+        .extracting(Tabs::tabs, Tabs::selected, Tabs::reply)
+        .containsExactly(
+            tuple(List.of(), AnswerTab.ANSWER, ""),
+            tuple(List.of(AnswerTab.ANSWER, AnswerTab.CONDENSED), AnswerTab.ANSWER, ""));
+    assertThat(ai.landings(AiAction.CONDENSE).get()).isZero();
+  }
+
+  @Test
+  void eachCardKeepsTheTabItWasLeftOnWhenShownAgain() {
+    start(true, MEMORY, LISTS);
+    press("Space");
+    press("4");
+    answerRequests();
+    ai.select(AnswerTab.ANSWER);
+    press("Space");
+    press("Space");
+    press("4");
+    answerRequests();
+    Tabs lists = tabs();
+
+    press("Left");
+
+    assertThat(List.of(lists, tabs()))
+        .extracting(Tabs::selected, Tabs::reply)
+        .containsExactly(
+            tuple(AnswerTab.CONDENSED, "Condensed What is a list?"), tuple(AnswerTab.ANSWER, ""));
+  }
+
+  @Test
+  void aSecondCondenseSwitchesToItsTabWithoutAskingAgain() {
+    start(true, MEMORY);
+    press("Space");
+    press("4");
+    answerRequests();
+    ai.select(AnswerTab.ANSWER);
+    Tabs onAnswer = tabs();
+
+    press("4");
+
+    assertThat(List.of(onAnswer, tabs()))
+        .extracting(Tabs::selected)
+        .containsExactly(AnswerTab.ANSWER, AnswerTab.CONDENSED);
+    assertThat(List.of(requests.size(), demoModel.condenses)).containsExactly(0, 1);
   }
 
   @Test
@@ -239,6 +331,12 @@ final class AiPanelViewModelTest {
         ai.errorDetail().get());
   }
 
+  private Tabs tabs() {
+    return new Tabs(ai.tabs().get(), ai.selectedTab().get(), ai.tabReply().get());
+  }
+
+  private record Tabs(List<AnswerTab> tabs, AnswerTab selected, String reply) {}
+
   private record Panel(
       boolean expanded,
       String status,
@@ -257,6 +355,7 @@ final class AiPanelViewModelTest {
     private final boolean connected;
     private boolean failing;
     private int mnemonics;
+    private int condenses;
 
     private StubModel(boolean connected) {
       this.connected = connected;
@@ -278,7 +377,8 @@ final class AiPanelViewModelTest {
 
     @Override
     public String condense(Card card) {
-      throw new UnsupportedOperationException();
+      condenses++;
+      return "Condensed " + card.question();
     }
 
     @Override

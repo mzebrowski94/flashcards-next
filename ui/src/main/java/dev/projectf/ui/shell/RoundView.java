@@ -1,7 +1,9 @@
 package dev.projectf.ui.shell;
 
 import atlantafx.base.theme.Styles;
+import dev.projectf.viewmodel.shell.AiAction;
 import dev.projectf.viewmodel.shell.AiPanelViewModel;
+import dev.projectf.viewmodel.shell.AnswerTab;
 import dev.projectf.viewmodel.shell.RoundViewModel;
 import java.util.List;
 import java.util.Locale;
@@ -9,6 +11,7 @@ import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableDoubleValue;
 import javafx.beans.value.ObservableIntegerValue;
+import javafx.beans.value.ObservableObjectValue;
 import javafx.beans.value.ObservableStringValue;
 import javafx.event.Event;
 import javafx.geometry.Insets;
@@ -111,6 +114,9 @@ public final class RoundView {
     ObservableDoubleValue scale = viewModel.zoomScale();
     ObservableBooleanValue hintShown = viewModel.hintShown();
     ObservableIntegerValue hintWords = viewModel.hintWords();
+    AiPanelViewModel ai = viewModel.ai();
+    ObservableObjectValue<AnswerTab> tab = ai.selectedTab();
+    ObservableStringValue reply = ai.tabReply();
     BorderPane answer = new BorderPane();
     answer.setId("round-answer");
     answer
@@ -119,6 +125,9 @@ public final class RoundView {
             Bindings.createObjectBinding(
                 () -> {
                   selection.clear();
+                  if (tab.get() != AnswerTab.ANSWER) {
+                    return new AnswerText(reply.get(), scale.get(), AnswerText.WHOLE, selection);
+                  }
                   return new AnswerText(
                       markdown.get(),
                       scale.get(),
@@ -128,7 +137,9 @@ public final class RoundView {
                 markdown,
                 scale,
                 hintShown,
-                hintWords));
+                hintWords,
+                tab,
+                reply));
     visible(answer, viewModel.revealed());
     zoom(answer, viewModel);
     HBox hint =
@@ -145,14 +156,37 @@ public final class RoundView {
     edge.getStyleClass().add("answer-edge");
     HBox card = new HBox(14, edge, body);
     card.getStyleClass().add("answer-card");
-    Node mnemonic = mnemonic(viewModel.ai(), scale, selection);
+    Node mnemonic = mnemonic(ai, scale, selection);
     VBox parts = new VBox(12, card, mnemonic);
     ScrollPane scroll = new ScrollPane(parts);
     scroll.setFitToWidth(true);
-    Glide.to(mnemonic, scroll, viewModel.ai().landings());
+    Glide.to(mnemonic, scroll, ai.landings(AiAction.MNEMONIC));
+    Glide.to(card, scroll, ai.landings(AiAction.CONDENSE));
     scroll.getStyleClass().add("round-scroll");
     VBox.setVgrow(scroll, Priority.ALWAYS);
-    return scroll;
+    VBox area = new VBox(4, tabBar(ai), scroll);
+    VBox.setVgrow(area, Priority.ALWAYS);
+    return area;
+  }
+
+  private static Node tabBar(AiPanelViewModel ai) {
+    ObservableObjectValue<List<AnswerTab>> tabs = ai.tabs();
+    ObservableObjectValue<AnswerTab> selected = ai.selectedTab();
+    HBox bar = new HBox();
+    bar.getStyleClass().add("answer-tab-bar");
+    for (AnswerTab tab : AnswerTab.values()) {
+      Button button = new Button();
+      button.textProperty().bind(ai.tabText(tab));
+      button.getStyleClass().add("answer-tab");
+      button.setFocusTraversable(false);
+      button.setOnAction(event -> ai.select(tab));
+      visible(button, Bindings.createBooleanBinding(() -> tabs.get().contains(tab), tabs));
+      HighlightOutline.show(
+          button, Bindings.createBooleanBinding(() -> selected.get() == tab, selected));
+      bar.getChildren().add(button);
+    }
+    visible(bar, Bindings.createBooleanBinding(() -> !tabs.get().isEmpty(), tabs));
+    return bar;
   }
 
   private static Node mnemonic(

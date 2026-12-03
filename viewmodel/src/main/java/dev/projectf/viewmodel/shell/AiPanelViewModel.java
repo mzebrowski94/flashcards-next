@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 public final class AiPanelViewModel {
 
   private static final String TOGGLE_KEY = "0";
+  private static final Set<AiAction> BUILT = EnumSet.of(AiAction.MNEMONIC, AiAction.CONDENSE);
 
   private final ShellViewModel shell;
   private final Model sessionModel;
@@ -37,7 +38,7 @@ public final class AiPanelViewModel {
   private final Executor background;
   private final Map<Card, CardResults> results = new HashMap<>();
   private final ReadOnlyIntegerWrapper changes = new ReadOnlyIntegerWrapper();
-  private final ReadOnlyIntegerWrapper landings = new ReadOnlyIntegerWrapper();
+  private final Map<AiAction, ReadOnlyIntegerWrapper> landings = new EnumMap<>(AiAction.class);
   private final ReadOnlyObjectWrapper<Model> model;
   private final BooleanProperty expandedConnected = new SimpleBooleanProperty(true);
   private final BooleanProperty expandedDisconnected = new SimpleBooleanProperty(false);
@@ -82,10 +83,22 @@ public final class AiPanelViewModel {
   }
 
   public void run(AiAction action) {
-    if (action != AiAction.MNEMONIC || !usable(action) || shown().replies.containsKey(action)) {
+    if (!BUILT.contains(action) || !usable(action)) {
+      return;
+    }
+    CardResults shown = shown();
+    if (shown.replies.containsKey(action)) {
+      AnswerTab.of(action).ifPresent(this::select);
       return;
     }
     request(card.get(), action);
+  }
+
+  public void select(AnswerTab tab) {
+    if (shownTabs().contains(tab)) {
+      shown().tab = tab;
+      changed();
+    }
   }
 
   public void retry() {
@@ -191,8 +204,25 @@ public final class AiPanelViewModel {
         () -> wholeAnswer.get() && shown().replies.containsKey(AiAction.MNEMONIC), dependencies());
   }
 
-  public ObservableIntegerValue landings() {
-    return landings.getReadOnlyProperty();
+  public ObservableIntegerValue landings(AiAction action) {
+    return landingsOf(action).getReadOnlyProperty();
+  }
+
+  public ObservableObjectValue<List<AnswerTab>> tabs() {
+    return Bindings.createObjectBinding(this::shownTabs, dependencies());
+  }
+
+  public ObservableObjectValue<AnswerTab> selectedTab() {
+    return Bindings.createObjectBinding(this::selected, dependencies());
+  }
+
+  public ObservableStringValue tabReply() {
+    return Bindings.createStringBinding(
+        () -> selected().action().map(shown().replies::get).orElse(""), dependencies());
+  }
+
+  public ObservableStringValue tabText(AnswerTab tab) {
+    return shell.text(tab.labelKey());
   }
 
   public ObservableStringValue title() {
@@ -227,6 +257,23 @@ public final class AiPanelViewModel {
     return model.get().connected() && wholeAnswer.get() && !shown().pending.contains(action);
   }
 
+  private List<AnswerTab> shownTabs() {
+    if (!wholeAnswer.get()) {
+      return List.of();
+    }
+    CardResults shown = shown();
+    List<AnswerTab> tabs =
+        Stream.of(AnswerTab.values())
+            .filter(tab -> tab.action().map(shown.replies::containsKey).orElse(true))
+            .toList();
+    return tabs.size() > 1 ? tabs : List.of();
+  }
+
+  private AnswerTab selected() {
+    AnswerTab tab = shown().tab;
+    return shownTabs().contains(tab) ? tab : AnswerTab.ANSWER;
+  }
+
   private void request(Card asked, AiAction action) {
     CardResults asking = results.computeIfAbsent(asked, any -> new CardResults());
     asking.pending.add(action);
@@ -235,7 +282,7 @@ public final class AiPanelViewModel {
     Model askedModel = model.get();
     background.execute(() -> {
       try {
-        String reply = askedModel.mnemonic(asked);
+        String reply = ask(askedModel, asked, action);
         uiThread.execute(() -> land(asked, action, reply));
       } catch (ModelException failure) {
         String detail = String.valueOf(failure.getMessage());
@@ -244,13 +291,26 @@ public final class AiPanelViewModel {
     });
   }
 
+  private static String ask(Model model, Card card, AiAction action) throws ModelException {
+    return switch (action) {
+      case MNEMONIC -> model.mnemonic(card);
+      case CONDENSE -> model.condense(card);
+      case ASK, TRANSLATE -> throw new IllegalStateException("Not built yet: " + action);
+    };
+  }
+
   private void land(Card asked, AiAction action, String reply) {
     CardResults landed = results.computeIfAbsent(asked, any -> new CardResults());
     landed.pending.remove(action);
     landed.replies.put(action, reply);
+    boolean onShownCard = asked.equals(card.get());
+    if (onShownCard && wholeAnswer.get()) {
+      AnswerTab.of(action).ifPresent(tab -> landed.tab = tab);
+    }
     changed();
-    if (asked.equals(card.get())) {
-      landings.set(landings.get() + 1);
+    if (onShownCard) {
+      ReadOnlyIntegerWrapper count = landingsOf(action);
+      count.set(count.get() + 1);
     }
   }
 
@@ -259,6 +319,10 @@ public final class AiPanelViewModel {
     failed.pending.remove(action);
     failed.failure = new Failure(action, detail);
     changed();
+  }
+
+  private ReadOnlyIntegerWrapper landingsOf(AiAction action) {
+    return landings.computeIfAbsent(action, any -> new ReadOnlyIntegerWrapper());
   }
 
   private CardResults shown() {
@@ -281,5 +345,6 @@ public final class AiPanelViewModel {
     private final Map<AiAction, String> replies = new EnumMap<>(AiAction.class);
     private final Set<AiAction> pending = EnumSet.noneOf(AiAction.class);
     private @Nullable Failure failure;
+    private AnswerTab tab = AnswerTab.ANSWER;
   }
 }
