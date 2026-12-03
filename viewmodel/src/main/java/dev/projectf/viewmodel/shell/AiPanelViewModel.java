@@ -1,16 +1,20 @@
 package dev.projectf.viewmodel.shell;
 
 import dev.projectf.core.library.Card;
+import dev.projectf.core.model.FollowUp;
 import dev.projectf.core.model.Model;
 import dev.projectf.core.model.ModelException;
 import dev.projectf.viewmodel.UiThread;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
@@ -20,6 +24,8 @@ import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableIntegerValue;
 import javafx.beans.value.ObservableObjectValue;
@@ -29,7 +35,8 @@ import org.jspecify.annotations.Nullable;
 public final class AiPanelViewModel {
 
   private static final String TOGGLE_KEY = "0";
-  private static final Set<AiAction> BUILT = EnumSet.of(AiAction.MNEMONIC, AiAction.CONDENSE);
+  private static final String SWITCH_TARGET_KEY = "Shift+" + AiAction.TRANSLATE.key();
+  private static final String SEND_KEY = "Enter";
 
   private final ShellViewModel shell;
   private final Model sessionModel;
@@ -44,6 +51,9 @@ public final class AiPanelViewModel {
   private final BooleanProperty expandedDisconnected = new SimpleBooleanProperty(false);
   private final ObjectProperty<Card> card = new SimpleObjectProperty<>(RoundViewModel.NO_CARD);
   private final BooleanProperty wholeAnswer = new SimpleBooleanProperty();
+  private final ObjectProperty<@Nullable Language> chosenTarget;
+  private final BooleanProperty chatFocused = new SimpleBooleanProperty();
+  private final StringProperty draft = new SimpleStringProperty("");
 
   public AiPanelViewModel(
       ShellViewModel shell,
@@ -57,6 +67,7 @@ public final class AiPanelViewModel {
     this.uiThread = uiThread;
     this.background = background;
     model = new ReadOnlyObjectWrapper<>(sessionModel);
+    chosenTarget = new SimpleObjectProperty<>(shell.stored().getValue().translationTarget());
   }
 
   void follow(ObservableObjectValue<Card> shown, ObservableBooleanValue wholeAnswerShown) {
@@ -71,9 +82,17 @@ public final class AiPanelViewModel {
   List<Shortcut> shortcuts() {
     return Stream.concat(
             Stream.of(new Shortcut(List.of(TOGGLE_KEY), "ai.toggle", this::toggle)),
-            Stream.of(AiAction.values())
-                .map(action ->
-                    new Shortcut(List.of(action.key()), action.labelKey(), () -> run(action))))
+            Stream.concat(
+                Stream.of(AiAction.values())
+                    .map(action ->
+                        new Shortcut(List.of(action.key()), action.labelKey(), () -> run(action))),
+                Stream.of(
+                    new Shortcut(
+                        List.of(SWITCH_TARGET_KEY),
+                        "ai.translate.switch",
+                        this::switchTranslationTarget),
+                    new Shortcut(
+                        List.of(SEND_KEY), "ai.chat.send", pressed -> send(), this::typing))))
         .toList();
   }
 
@@ -83,15 +102,24 @@ public final class AiPanelViewModel {
   }
 
   public void run(AiAction action) {
-    if (!BUILT.contains(action) || !usable(action)) {
+    if (!usable(action)) {
       return;
     }
-    CardResults shown = shown();
-    if (shown.replies.containsKey(action)) {
+    if (action == AiAction.ASK) {
+      openChat();
+      return;
+    }
+    if (reply(shown(), action).isPresent()) {
       AnswerTab.of(action).ifPresent(this::select);
       return;
     }
     request(card.get(), action);
+  }
+
+  public void switchTranslationTarget() {
+    Language switched = target().other();
+    chosenTarget.set(switched);
+    shell.rememberTranslationTarget(switched);
   }
 
   public void select(AnswerTab tab) {
@@ -99,6 +127,34 @@ public final class AiPanelViewModel {
       shown().tab = tab;
       changed();
     }
+  }
+
+  public void send() {
+    String question = draft.get().strip();
+    if (question.isEmpty() || !sendable()) {
+      return;
+    }
+    draft.set("");
+    CardResults asking = shown();
+    asking.followUps.add(new Exchange(question));
+    askFollowUp(card.get(), asking, asking.followUps.size() - 1);
+  }
+
+  public void retryFollowUp(int index) {
+    CardResults asking = shown();
+    if (index < asking.followUps.size()
+        && !asking.followUps.get(index).error.isEmpty()
+        && sendable()) {
+      askFollowUp(card.get(), asking, index);
+    }
+  }
+
+  public void focusChat(boolean focused) {
+    chatFocused.set(focused);
+  }
+
+  public StringProperty draft() {
+    return draft;
   }
 
   public void retry() {
@@ -158,7 +214,7 @@ public final class AiPanelViewModel {
           if (shown.pending.contains(action)) {
             return shell.format("ai.working");
           }
-          return shown.replies.containsKey(action) ? shell.format("ai.done") : "";
+          return reply(shown, action).isPresent() ? shell.format("ai.done") : "";
         },
         dependencies(shell.languageProperty()));
   }
@@ -169,7 +225,12 @@ public final class AiPanelViewModel {
 
   public ObservableBooleanValue translationIntoPolish() {
     return Bindings.createBooleanBinding(
-        () -> shell.languageProperty().get() == Language.ENGLISH, shell.languageProperty());
+        () -> target() == Language.POLISH, chosenTarget, shell.languageProperty());
+  }
+
+  public ObservableStringValue switchTargetText() {
+    return Bindings.createStringBinding(
+        () -> shell.format("ai.translate.switchTip", SWITCH_TARGET_KEY), shell.languageProperty());
   }
 
   public ObservableBooleanValue errorShown() {
@@ -204,6 +265,50 @@ public final class AiPanelViewModel {
         () -> wholeAnswer.get() && shown().replies.containsKey(AiAction.MNEMONIC), dependencies());
   }
 
+  public ObservableBooleanValue chatShown() {
+    return Bindings.createBooleanBinding(
+        () -> wholeAnswer.get() && (shown().chatOpen || !shown().followUps.isEmpty()),
+        dependencies());
+  }
+
+  public ObservableBooleanValue chatFocused() {
+    return chatFocused;
+  }
+
+  public ObservableObjectValue<List<FollowUpRow>> followUps() {
+    return Bindings.createObjectBinding(
+        () -> shown().followUps.stream().map(Exchange::row).toList(), dependencies());
+  }
+
+  public ObservableBooleanValue sendDisabled() {
+    return Bindings.createBooleanBinding(
+        () -> draft.get().isBlank() || !sendable(), dependencies(draft));
+  }
+
+  public ObservableBooleanValue retryFollowUpDisabled() {
+    return Bindings.createBooleanBinding(() -> !sendable(), dependencies());
+  }
+
+  public ObservableStringValue chatTitle() {
+    return shell.text(AiAction.ASK.labelKey());
+  }
+
+  public ObservableStringValue chatHint() {
+    return shell.text("ai.chat.hint");
+  }
+
+  public ObservableStringValue chatPrompt() {
+    return shell.text("ai.chat.prompt");
+  }
+
+  public ObservableStringValue sendText() {
+    return shell.text("ai.chat.send");
+  }
+
+  public ObservableStringValue followUpFailedText() {
+    return shell.text(AiAction.ASK.failedKey());
+  }
+
   public ObservableIntegerValue landings(AiAction action) {
     return landingsOf(action).getReadOnlyProperty();
   }
@@ -218,7 +323,8 @@ public final class AiPanelViewModel {
 
   public ObservableStringValue tabReply() {
     return Bindings.createStringBinding(
-        () -> selected().action().map(shown().replies::get).orElse(""), dependencies());
+        () -> selected().action().flatMap(action -> reply(shown(), action)).orElse(""),
+        dependencies());
   }
 
   public ObservableStringValue tabText(AnswerTab tab) {
@@ -253,8 +359,25 @@ public final class AiPanelViewModel {
     return TOGGLE_KEY;
   }
 
+  boolean typing() {
+    return chatFocused.get();
+  }
+
   private boolean usable(AiAction action) {
-    return model.get().connected() && wholeAnswer.get() && !shown().pending.contains(action);
+    return model.get().connected()
+        && wholeAnswer.get()
+        && (action == AiAction.ASK || !shown().pending.contains(action));
+  }
+
+  private boolean sendable() {
+    return usable(AiAction.ASK) && !shown().pending.contains(AiAction.ASK);
+  }
+
+  private void openChat() {
+    shown().chatOpen = true;
+    changed();
+    chatFocused.set(true);
+    glide(AiAction.ASK);
   }
 
   private List<AnswerTab> shownTabs() {
@@ -264,9 +387,22 @@ public final class AiPanelViewModel {
     CardResults shown = shown();
     List<AnswerTab> tabs =
         Stream.of(AnswerTab.values())
-            .filter(tab -> tab.action().map(shown.replies::containsKey).orElse(true))
+            .filter(
+                tab -> tab.action().map(action -> reply(shown, action).isPresent()).orElse(true))
             .toList();
     return tabs.size() > 1 ? tabs : List.of();
+  }
+
+  private Optional<String> reply(CardResults results, AiAction action) {
+    return Optional.ofNullable(
+        action == AiAction.TRANSLATE
+            ? results.translations.get(target())
+            : results.replies.get(action));
+  }
+
+  private Language target() {
+    Language chosen = chosenTarget.get();
+    return chosen == null ? shell.languageProperty().get().other() : chosen;
   }
 
   private AnswerTab selected() {
@@ -280,38 +416,84 @@ public final class AiPanelViewModel {
     asking.failure = null;
     changed();
     Model askedModel = model.get();
+    Language target = target();
+    call(
+        () -> ask(askedModel, asked, action, target),
+        reply -> land(asked, action, target, reply),
+        detail -> fail(asked, action, detail));
+  }
+
+  private void askFollowUp(Card asked, CardResults asking, int index) {
+    Exchange exchange = asking.followUps.get(index);
+    List<FollowUp> earlier =
+        asking.followUps.subList(0, index).stream()
+            .filter(Exchange::answered)
+            .map(Exchange::followUp)
+            .toList();
+    exchange.error = "";
+    asking.pending.add(AiAction.ASK);
+    changed();
+    Model askedModel = model.get();
+    call(
+        () -> askedModel.followUp(asked, earlier, exchange.question),
+        reply -> {
+          exchange.reply = reply;
+          asking.pending.remove(AiAction.ASK);
+          changed();
+          if (asked.equals(card.get())) {
+            glide(AiAction.ASK);
+          }
+        },
+        detail -> {
+          exchange.error = detail;
+          asking.pending.remove(AiAction.ASK);
+          changed();
+        });
+  }
+
+  private void call(Call call, Consumer<String> landing, Consumer<String> failing) {
     background.execute(() -> {
       try {
-        String reply = ask(askedModel, asked, action);
-        uiThread.execute(() -> land(asked, action, reply));
+        String reply = call.reply();
+        uiThread.execute(() -> landing.accept(reply));
       } catch (ModelException failure) {
         String detail = String.valueOf(failure.getMessage());
-        uiThread.execute(() -> fail(asked, action, detail));
+        uiThread.execute(() -> failing.accept(detail));
       }
     });
   }
 
-  private static String ask(Model model, Card card, AiAction action) throws ModelException {
+  private static String ask(Model model, Card card, AiAction action, Language target)
+      throws ModelException {
     return switch (action) {
+      case TRANSLATE -> model.translate(card, target.locale());
       case MNEMONIC -> model.mnemonic(card);
       case CONDENSE -> model.condense(card);
-      case ASK, TRANSLATE -> throw new IllegalStateException("Not built yet: " + action);
+      case ASK -> throw new IllegalStateException("A Follow-up is asked by askFollowUp");
     };
   }
 
-  private void land(Card asked, AiAction action, String reply) {
+  private void land(Card asked, AiAction action, Language target, String reply) {
     CardResults landed = results.computeIfAbsent(asked, any -> new CardResults());
     landed.pending.remove(action);
-    landed.replies.put(action, reply);
-    boolean onShownCard = asked.equals(card.get());
-    if (onShownCard && wholeAnswer.get()) {
+    if (action == AiAction.TRANSLATE) {
+      landed.translations.put(target, reply);
+    } else {
+      landed.replies.put(action, reply);
+    }
+    boolean landsOnShownCard = asked.equals(card.get()) && reply(landed, action).isPresent();
+    if (landsOnShownCard && wholeAnswer.get()) {
       AnswerTab.of(action).ifPresent(tab -> landed.tab = tab);
     }
     changed();
-    if (onShownCard) {
-      ReadOnlyIntegerWrapper count = landingsOf(action);
-      count.set(count.get() + 1);
+    if (landsOnShownCard) {
+      glide(action);
     }
+  }
+
+  private void glide(AiAction action) {
+    ReadOnlyIntegerWrapper count = landingsOf(action);
+    count.set(count.get() + 1);
   }
 
   private void fail(Card asked, AiAction action, String detail) {
@@ -334,16 +516,50 @@ public final class AiPanelViewModel {
   }
 
   private Observable[] dependencies(Observable... more) {
-    return Stream.concat(Stream.of(card, changes, model, wholeAnswer), Stream.of(more))
+    return Stream.concat(
+            Stream.of(card, changes, model, wholeAnswer, chosenTarget, shell.languageProperty()),
+            Stream.of(more))
         .toArray(Observable[]::new);
   }
 
   private record Failure(AiAction action, String detail) {}
 
+  @FunctionalInterface
+  private interface Call {
+
+    String reply() throws ModelException;
+  }
+
+  private static final class Exchange {
+
+    private final String question;
+    private @Nullable String reply;
+    private String error = "";
+
+    private Exchange(String question) {
+      this.question = question;
+    }
+
+    private boolean answered() {
+      return reply != null;
+    }
+
+    private FollowUp followUp() {
+      return new FollowUp(question, String.valueOf(reply));
+    }
+
+    private FollowUpRow row() {
+      return new FollowUpRow(question, reply == null ? "" : reply, error);
+    }
+  }
+
   private static final class CardResults {
 
     private final Map<AiAction, String> replies = new EnumMap<>(AiAction.class);
+    private final Map<Language, String> translations = new EnumMap<>(Language.class);
     private final Set<AiAction> pending = EnumSet.noneOf(AiAction.class);
+    private final List<Exchange> followUps = new ArrayList<>();
+    private boolean chatOpen;
     private @Nullable Failure failure;
     private AnswerTab tab = AnswerTab.ANSWER;
   }

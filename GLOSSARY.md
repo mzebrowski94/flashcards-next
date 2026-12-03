@@ -61,6 +61,9 @@ _Avoid_: AI, LLM, assistant, backend.
 **Follow-up**: a question the user asks the Model about a Card, together with the Model's reply.
 _Avoid_: question, chat message, prompt.
 
+**Chat**: the card under a Card's answer, titled "Ask", that holds the Card's Follow-ups and the field that sends a new one; `1` opens it, and a Card with Follow-ups shows it by itself.
+_Avoid_: conversation, thread.
+
 **AI panel**: the panel of the Round between the answer and the navigation buttons that holds the AI actions; `0` collapses or expands it.
 _Avoid_: AI bar, assistant panel, toolbar.
 
@@ -75,3 +78,6 @@ _Avoid_: tip, hint, summary.
 
 **Condensed answer**: a Card's answer shortened to its key points by the Model, shown in the answer card under its own tab, "Condensed", beside the "Answer" tab.
 _Avoid_: summary (that is the Round summary), short answer, abstract.
+
+**Translation**: a Card's answer in the other language, Polish or English, written by the Model and shown in the answer card under its own tab, "Translation". Its target language defaults to the one the UI is not in; the user switches it, and the choice is remembered between runs.
+_Avoid_: translated answer, localisation (that is the UI language).

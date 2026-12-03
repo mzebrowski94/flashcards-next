@@ -448,6 +448,8 @@
   -fx-border-radius: 6;
 }
 
+.ai-flag-chip:hover { -fx-border-color: -color-accent-emphasis; }
+
 .ai-sweep {
   -fx-fill: transparent;
   -fx-stroke-width: 2.5;
@@ -495,3 +497,19 @@
 .button.answer-tab:hover { -fx-text-fill: -color-fg-default; }
 
 .button.answer-tab:highlighted { -fx-border-color: -color-accent-emphasis; -fx-text-fill: -color-fg-default; }
+
+.chat-card {
+  -fx-background-color: -color-bg-default;
+  -fx-background-radius: 16;
+  -fx-border-color: -color-border-default;
+  -fx-border-radius: 16;
+  -fx-padding: 12 14;
+}
+
+.chat-bubble { -fx-padding: 8 12; }
+.chat-bubble.user { -fx-background-color: -color-accent-emphasis; -fx-background-radius: 14 14 4 14; }
+.chat-bubble.model { -fx-background-color: -color-bg-subtle; -fx-background-radius: 14 14 14 4; }
+.chat-bubble-text { -fx-text-fill: -app-fg-on-accent; -fx-font-size: 15px; }
+.chat-error { -fx-text-fill: -color-danger-fg; }
+.button.ai-send { -fx-background-radius: 10; -fx-padding: 6 12; }
+.text-field.ai-field { -fx-font-size: 15px; -fx-padding: 6 10; }

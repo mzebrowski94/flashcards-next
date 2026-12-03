@@ -276,15 +276,31 @@ public final class RoundViewModel {
   private List<Shortcut> roundShortcuts() {
     return Stream.of(
             List.of(
-                new Shortcut(List.of(NEXT_KEY, "Enter", "Right"), "round.advance", this::next),
-                new Shortcut(List.of(PREVIOUS_KEY), "round.previous", this::previous)),
+                new Shortcut(
+                    List.of(NEXT_KEY, "Enter", "Right"),
+                    "round.advance",
+                    pressed -> next(),
+                    () -> !ai.typing()),
+                new Shortcut(
+                    List.of(PREVIOUS_KEY),
+                    "round.previous",
+                    pressed -> previous(),
+                    () -> !ai.typing())),
             ai.shortcuts(),
             List.of(
                 new Shortcut(List.of("-"), "shell.zoomOut", shell::zoomOut),
                 new Shortcut(List.of("+"), "shell.zoomIn", shell::zoomIn),
-                new Shortcut(List.of(END_KEY), "round.end", this::askToEnd)))
+                new Shortcut(List.of(END_KEY), "round.end", this::escape)))
         .flatMap(List::stream)
         .toList();
+  }
+
+  private void escape() {
+    if (ai.typing()) {
+      ai.focusChat(false);
+    } else {
+      askToEnd();
+    }
   }
 
   private void closeConfirmation() {

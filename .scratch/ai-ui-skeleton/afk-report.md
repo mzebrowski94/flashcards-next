@@ -18,3 +18,10 @@
 | Ticket | Outcome | Commit | Cost (USD) | Turns | Note |
 |---|---|---|---|---|---|
 | 06-condensed-answer-tabs | done | b8a3f3e | 1.39 | 27 |  |
+
+## 2026-12-03 09:16
+
+| Ticket | Outcome | Commit | Cost (USD) | Turns | Note |
+|---|---|---|---|---|---|
+| 07-translation-tab | done | 48b9cbb | 1.55 | 24 |  |
+| 08-follow-ups-chat | done | 73b67d4 | 2.86 | 58 |  |

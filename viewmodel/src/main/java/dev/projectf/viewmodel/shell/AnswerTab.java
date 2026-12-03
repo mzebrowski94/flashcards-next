@@ -6,7 +6,8 @@ import org.jspecify.annotations.Nullable;
 
 public enum AnswerTab {
   ANSWER("ai.tab.answer", null),
-  CONDENSED("ai.tab.condensed", AiAction.CONDENSE);
+  CONDENSED("ai.tab.condensed", AiAction.CONDENSE),
+  TRANSLATION("ai.tab.translation", AiAction.TRANSLATE);
 
   private final String labelKey;
   private final @Nullable AiAction action;

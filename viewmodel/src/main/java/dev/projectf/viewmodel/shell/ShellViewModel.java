@@ -144,7 +144,7 @@ public final class ShellViewModel {
   }
 
   public void toggleLanguage() {
-    language.set(language.get() == Language.POLISH ? Language.ENGLISH : Language.POLISH);
+    language.set(language.get().other());
   }
 
   public void selectColourMode(ColourMode selected) {
@@ -225,6 +225,10 @@ public final class ShellViewModel {
 
   void rememberSession(Session session) {
     remember(state -> state.withSession(session));
+  }
+
+  void rememberTranslationTarget(Language target) {
+    remember(state -> state.withTranslationTarget(target));
   }
 
   private void remember(UnaryOperator<StoredState> change) {

@@ -71,6 +71,23 @@ final class RememberedStateTest {
   }
 
   @Test
+  void theTranslationTargetSurvivesARestart() {
+    ShellViewModel shell = shell();
+    AiPanelViewModel ai = ai(shell);
+    boolean before = ai.translationIntoPolish().get();
+    ai.switchTranslationTarget();
+    store.state = store.saved.getLast();
+
+    AiPanelViewModel restarted = ai(shell());
+
+    assertThat(List.of(before, restarted.translationIntoPolish().get()))
+        .containsExactly(true, false);
+    assertThat(store.saved)
+        .extracting(StoredState::translationTarget)
+        .containsExactly(Language.ENGLISH);
+  }
+
+  @Test
   void startingARoundStoresTheSession() throws IOException {
     Path library = Files.createDirectory(folders.resolve("notes"));
     ShellViewModel shell = shell();
@@ -193,10 +210,13 @@ final class RememberedStateTest {
                 shell,
                 () -> Instant.EPOCH,
                 new RoundSummaryViewModel(shell, () -> Instant.EPOCH),
-                new AiPanelViewModel(
-                    shell, Model.none(), Model.none(), Runnable::run, Runnable::run)));
+                ai(shell)));
     shell.declareShortcuts(Screen.SESSION_SETUP, setup.shortcuts());
     return setup;
+  }
+
+  private static AiPanelViewModel ai(ShellViewModel shell) {
+    return new AiPanelViewModel(shell, Model.none(), Model.none(), Runnable::run, Runnable::run);
   }
 
   private HomeViewModel home(ShellViewModel shell, SessionSetupViewModel setup) {

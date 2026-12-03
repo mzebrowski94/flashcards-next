@@ -367,6 +367,8 @@ final class RoundViewModelTest {
             tuple(List.of("2"), "Translate"),
             tuple(List.of("3"), "Mnemonic"),
             tuple(List.of("4"), "Condense"),
+            tuple(List.of("Shift+2"), "Switch the language of the Translation"),
+            tuple(List.of("Enter"), "Send the Follow-up"),
             tuple(List.of("-"), "Smaller text"),
             tuple(List.of("+"), "Larger text"),
             tuple(List.of("Esc"), "End round"));

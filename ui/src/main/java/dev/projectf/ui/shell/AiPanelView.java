@@ -13,6 +13,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -154,7 +155,7 @@ final class AiPanelView {
     HBox.setHgrow(spacer, Priority.ALWAYS);
     HBox graphic = new HBox(10, tile, text, spacer);
     if (action == AiAction.TRANSLATE) {
-      graphic.getChildren().add(flagChip(viewModel.translationIntoPolish()));
+      graphic.getChildren().add(flagChip(viewModel));
     }
     graphic.getChildren().add(new KeyBadge(action.key()));
     graphic.setAlignment(Pos.CENTER_LEFT);
@@ -170,13 +171,22 @@ final class AiPanelView {
     return button;
   }
 
-  private static Node flagChip(ObservableBooleanValue intoPolish) {
-    Node polish = Flags.polish();
-    Node english = Flags.unitedKingdom();
-    shown(polish, intoPolish);
-    shown(english, Bindings.not(intoPolish));
-    StackPane chip = new StackPane(polish, english);
+  private static Node flagChip(AiPanelViewModel viewModel) {
+    StackPane chip = Flags.polishOrEnglish(viewModel.translationIntoPolish());
     chip.getStyleClass().add("ai-flag-chip");
+    chip.setId("ai-flag-chip");
+    chip.setCursor(Cursor.HAND);
+    Tooltip tip = new Tooltip();
+    tip.textProperty().bind(viewModel.switchTargetText());
+    Tooltip.install(chip, tip);
+    chip.addEventHandler(
+        MouseEvent.MOUSE_PRESSED,
+        event -> {
+          viewModel.switchTranslationTarget();
+          event.consume();
+        });
+    chip.addEventHandler(MouseEvent.MOUSE_RELEASED, MouseEvent::consume);
+    chip.addEventHandler(MouseEvent.MOUSE_CLICKED, MouseEvent::consume);
     return chip;
   }
 

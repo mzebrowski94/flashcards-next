@@ -282,6 +282,290 @@ final class AiPanelViewModelTest {
   }
 
   @Test
+  void theTranslationTargetIsTheLanguageTheUiIsNotIn() {
+    start(true, MEMORY);
+    press("Space");
+    boolean englishUi = ai.translationIntoPolish().get();
+    press("Ctrl+L");
+    boolean polishUi = ai.translationIntoPolish().get();
+
+    press("2");
+    answerRequests();
+
+    assertThat(List.of(englishUi, polishUi)).containsExactly(true, false);
+    assertThat(demoModel.translations).extracting(Locale::getLanguage).containsExactly("en");
+  }
+
+  @Test
+  void shiftTwoSwitchesTheTargetWithoutTranslatingAndTwoAsksInIt() {
+    start(true, MEMORY);
+    press("Space");
+
+    press("Shift+2");
+    boolean switched = ai.translationIntoPolish().get();
+    int asked = requests.size();
+    press("Ctrl+L");
+    boolean afterUiChange = ai.translationIntoPolish().get();
+    press("2");
+    answerRequests();
+
+    assertThat(List.of(switched, afterUiChange)).containsExactly(false, false);
+    assertThat(asked).isZero();
+    assertThat(demoModel.translations).extracting(Locale::getLanguage).containsExactly("en");
+  }
+
+  @Test
+  void theTranslationTabAppearsAndOpensInTheTargetLanguage() {
+    start(true, MEMORY);
+    press("Space");
+    press("4");
+    answerRequests();
+    press("2");
+    Tabs asking = tabs();
+
+    answerRequests();
+
+    assertThat(List.of(asking, tabs()))
+        .extracting(Tabs::tabs, Tabs::selected, Tabs::reply)
+        .containsExactly(
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.CONDENSED),
+                AnswerTab.CONDENSED,
+                "Condensed What is the heap?"),
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.CONDENSED, AnswerTab.TRANSLATION),
+                AnswerTab.TRANSLATION,
+                "What is the heap? in pl"));
+    assertThat(ai.landings(AiAction.TRANSLATE).get()).isEqualTo(1);
+  }
+
+  @Test
+  void aSecondTargetAsksAgainWhileTheFirstTranslationStaysKept() {
+    start(true, MEMORY);
+    press("Space");
+    press("2");
+    answerRequests();
+    press("Shift+2");
+    Tabs english = tabs();
+    String englishStatus = ai.actionStatus(AiAction.TRANSLATE).get();
+    press("2");
+    answerRequests();
+    Tabs englishLanded = tabs();
+    press("Shift+2");
+    Tabs polishAgain = tabs();
+    ai.select(AnswerTab.ANSWER);
+
+    press("2");
+
+    assertThat(List.of(english, englishLanded, polishAgain, tabs()))
+        .extracting(Tabs::tabs, Tabs::selected, Tabs::reply)
+        .containsExactly(
+            tuple(List.of(), AnswerTab.ANSWER, ""),
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.TRANSLATION),
+                AnswerTab.TRANSLATION,
+                "What is the heap? in en"),
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.TRANSLATION),
+                AnswerTab.TRANSLATION,
+                "What is the heap? in pl"),
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.TRANSLATION),
+                AnswerTab.TRANSLATION,
+                "What is the heap? in pl"));
+    assertThat(englishStatus).isEmpty();
+    assertThat(demoModel.translations).extracting(Locale::getLanguage).containsExactly("pl", "en");
+  }
+
+  @Test
+  void aTranslationLandingAfterTheTargetSwitchedLeavesTheCardOnItsTab() {
+    start(true, MEMORY);
+    press("Space");
+    press("2");
+    press("Shift+2");
+
+    answerRequests();
+    Tabs landed = tabs();
+    press("Shift+2");
+
+    assertThat(List.of(landed, tabs()))
+        .extracting(Tabs::tabs, Tabs::selected, Tabs::reply)
+        .containsExactly(
+            tuple(List.of(), AnswerTab.ANSWER, ""),
+            tuple(List.of(AnswerTab.ANSWER, AnswerTab.TRANSLATION), AnswerTab.ANSWER, ""));
+    assertThat(ai.landings(AiAction.TRANSLATE).get()).isZero();
+  }
+
+  @Test
+  void oneOpensTheChatOnTheShownCardFocusesItsFieldAndGlidesToIt() {
+    start(true, MEMORY, LISTS);
+    press("Space");
+    Chat closed = chat();
+
+    press("1");
+    Chat opened = chat();
+    press("Esc");
+    press("Space");
+    press("Space");
+
+    assertThat(List.of(closed, opened, chat()))
+        .extracting(Chat::shown, Chat::focused, Chat::followUps)
+        .containsExactly(
+            tuple(false, false, List.of()),
+            tuple(true, true, List.of()),
+            tuple(false, false, List.of()));
+    assertThat(ai.landings(AiAction.ASK).get()).isEqualTo(1);
+  }
+
+  @Test
+  void sendingShowsTheQuestionAtOnceAndTheReplyWhenItArrives() {
+    start(true, MEMORY);
+    press("Space");
+    press("1");
+
+    type("Why the heap?");
+    Chat asking = chat();
+    answerRequests();
+
+    assertThat(List.of(asking, chat()))
+        .extracting(Chat::followUps, Chat::loading, Chat::draft)
+        .containsExactly(
+            tuple(List.of(new FollowUpRow("Why the heap?", "", "")), true, ""),
+            tuple(
+                List.of(new FollowUpRow("Why the heap?", "Reply to Why the heap?", "")),
+                false,
+                ""));
+    assertThat(ai.landings(AiAction.ASK).get()).isEqualTo(2);
+  }
+
+  @Test
+  void theModelReceivesTheEarlierFollowUpsOnThatCard() {
+    start(true, MEMORY, LISTS);
+    press("Space");
+    press("1");
+    type("Why?");
+    answerRequests();
+    type("And then?");
+    answerRequests();
+
+    assertThat(demoModel.followUps)
+        .extracting(Asked::question, Asked::earlier)
+        .containsExactly(
+            tuple("Why?", List.of()),
+            tuple("And then?", List.of(new FollowUp("Why?", "Reply to Why?"))));
+  }
+
+  @Test
+  void anEmptyFieldSendsNothing() {
+    start(true, MEMORY);
+    press("Space");
+    press("1");
+    boolean disabled = ai.sendDisabled().get();
+
+    type("   ");
+
+    assertThat(List.of(disabled, ai.sendDisabled().get(), requests.isEmpty(), chat().followUps()))
+        .containsExactly(true, true, true, List.of());
+  }
+
+  @Test
+  void sendingIsDisabledUntilTheReplyArrives() {
+    start(true, MEMORY);
+    press("Space");
+    press("1");
+    type("Why?");
+    ai.draft().set("And then?");
+    boolean pendingDisabled = ai.sendDisabled().get();
+    typing("Enter");
+    Chat pending = chat();
+
+    answerRequests();
+
+    assertThat(List.of(pendingDisabled, ai.sendDisabled().get())).containsExactly(true, false);
+    assertThat(pending.followUps()).extracting(FollowUpRow::question).containsExactly("Why?");
+  }
+
+  @Test
+  void theChatStaysWithItsCardAcrossGoingBackAndAgain() {
+    start(true, MEMORY, LISTS);
+    press("Space");
+    press("1");
+    type("Why?");
+    press("Esc");
+    press("Space");
+    press("Space");
+    answerRequests();
+    Chat otherCard = chat();
+    press("Left");
+    Chat back = chat();
+    press("Space");
+    press("Space");
+    press("Space");
+
+    summary.again();
+    press("Space");
+
+    assertThat(List.of(otherCard, back, chat()))
+        .extracting(Chat::shown, chat -> chat.followUps().size())
+        .containsExactly(tuple(false, 0), tuple(true, 1), tuple(true, 1));
+    assertThat(ai.landings(AiAction.ASK).get()).isEqualTo(1);
+  }
+
+  @Test
+  void aFailedFollowUpShowsItsErrorUntilARetryGetsTheReply() {
+    start(true, MEMORY);
+    press("Space");
+    press("1");
+    demoModel.failing = true;
+    type("Why?");
+    answerRequests();
+    Chat failed = chat();
+    demoModel.failing = false;
+
+    ai.retryFollowUp(0);
+    Chat retrying = chat();
+    answerRequests();
+
+    assertThat(List.of(failed, retrying, chat()))
+        .extracting(Chat::followUps, Chat::error)
+        .containsExactly(
+            tuple(
+                List.of(new FollowUpRow("Why?", "", "The Model is down.")),
+                "Ask failed: the Model did not answer."),
+            tuple(
+                List.of(new FollowUpRow("Why?", "", "")), "Ask failed: the Model did not answer."),
+            tuple(
+                List.of(new FollowUpRow("Why?", "Reply to Why?", "")),
+                "Ask failed: the Model did not answer."));
+    assertThat(failed.followUps()).extracting(FollowUpRow::failed).containsExactly(true);
+    assertThat(ai.errorShown().get()).isFalse();
+  }
+
+  @Test
+  void whileTypingDigitsAndArrowsReachTheFieldAndEscLeavesItBeforeEndingTheRound() {
+    start(true, MEMORY, LISTS);
+    press("Space");
+    press("1");
+
+    List<Boolean> handled =
+        List.of(
+            shell.press("2", true),
+            shell.press("Space", true),
+            shell.press("Left", true),
+            shell.press("Right", true));
+    boolean typingEsc = shell.press("Esc", true);
+    Chat left = chat();
+    boolean confirmingAfterTypingEsc = round.confirming().get();
+    press("Esc");
+
+    assertThat(handled).containsExactly(false, false, false, false);
+    assertThat(List.of(typingEsc, left.focused(), confirmingAfterTypingEsc))
+        .containsExactly(true, false, false);
+    assertThat(List.of(round.confirming().get(), requests.isEmpty(), round.position().get()))
+        .containsExactly(true, true, "Card 1 of 2");
+  }
+
+  @Test
   void theOverlayListsTheAiKeys() {
     start(true, MEMORY);
     shell.openOverlay();
@@ -293,7 +577,9 @@ final class AiPanelViewModelTest {
             tuple(List.of("1"), "Ask"),
             tuple(List.of("2"), "Translate"),
             tuple(List.of("3"), "Mnemonic"),
-            tuple(List.of("4"), "Condense"));
+            tuple(List.of("4"), "Condense"),
+            tuple(List.of("Shift+2"), "Switch the language of the Translation"),
+            tuple(List.of("Enter"), "Send the Follow-up"));
   }
 
   private void start(boolean demo, Card... cards) {
@@ -308,6 +594,15 @@ final class AiPanelViewModelTest {
 
   private void press(String keys) {
     shell.press(keys, false);
+  }
+
+  private void type(String question) {
+    ai.draft().set(question);
+    typing("Enter");
+  }
+
+  private void typing(String keys) {
+    shell.press(keys, true);
   }
 
   private void answerRequests() {
@@ -330,6 +625,26 @@ final class AiPanelViewModelTest {
         ai.errorShown().get() ? ai.errorText().get() : "",
         ai.errorDetail().get());
   }
+
+  private Chat chat() {
+    return new Chat(
+        ai.chatShown().get(),
+        ai.chatFocused().get(),
+        ai.followUps().get(),
+        ai.loading().get(),
+        ai.draft().get(),
+        ai.followUpFailedText().get());
+  }
+
+  private record Chat(
+      boolean shown,
+      boolean focused,
+      List<FollowUpRow> followUps,
+      boolean loading,
+      String draft,
+      String error) {}
+
+  private record Asked(String question, List<FollowUp> earlier) {}
 
   private Tabs tabs() {
     return new Tabs(ai.tabs().get(), ai.selectedTab().get(), ai.tabReply().get());
@@ -356,6 +671,8 @@ final class AiPanelViewModelTest {
     private boolean failing;
     private int mnemonics;
     private int condenses;
+    private final List<Locale> translations = new ArrayList<>();
+    private final List<Asked> followUps = new ArrayList<>();
 
     private StubModel(boolean connected) {
       this.connected = connected;
@@ -383,12 +700,18 @@ final class AiPanelViewModelTest {
 
     @Override
     public String translate(Card card, Locale target) {
-      throw new UnsupportedOperationException();
+      translations.add(target);
+      return card.question() + " in " + target.getLanguage();
     }
 
     @Override
-    public String followUp(Card card, List<FollowUp> earlier, String question) {
-      throw new UnsupportedOperationException();
+    public String followUp(Card card, List<FollowUp> earlier, String question)
+        throws ModelException {
+      followUps.add(new Asked(question, earlier));
+      if (failing) {
+        throw new ModelException("The Model is down.");
+      }
+      return "Reply to " + question;
     }
   }
 }

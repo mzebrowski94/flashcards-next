@@ -36,7 +36,8 @@ final class StateFileTest {
                 37,
                 true,
                 12),
-            130);
+            130,
+            Language.ENGLISH);
     StateFile file = new StateFile(directory.resolve("Flashcards").resolve("state.properties"));
 
     file.save(state);

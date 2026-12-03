@@ -4,6 +4,7 @@ import atlantafx.base.theme.Styles;
 import dev.projectf.viewmodel.shell.AiAction;
 import dev.projectf.viewmodel.shell.AiPanelViewModel;
 import dev.projectf.viewmodel.shell.AnswerTab;
+import dev.projectf.viewmodel.shell.FollowUpRow;
 import dev.projectf.viewmodel.shell.RoundViewModel;
 import java.util.List;
 import java.util.Locale;
@@ -19,9 +20,12 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -32,11 +36,14 @@ import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2OutlinedAL;
+import org.kordamp.ikonli.material2.Material2OutlinedMZ;
 
 public final class RoundView {
 
   private static final double COLUMN_MAX_WIDTH = 1000;
   private static final double QUESTION_SIZE = 24;
+  private static final double BUBBLE_MAX_WIDTH = 560;
+  private static final double BUBBLE_TEXT_SCALE = 15.0 / 17;
 
   private final StackPane root = new StackPane();
 
@@ -48,7 +55,7 @@ public final class RoundView {
             meta(viewModel),
             progress(viewModel),
             questionCard(viewModel, selection),
-            answer(viewModel, selection),
+            answer(viewModel, selection, root),
             new AiPanelView(viewModel.ai()).root(),
             controls(viewModel));
     column.setMaxWidth(COLUMN_MAX_WIDTH);
@@ -109,7 +116,7 @@ public final class RoundView {
     return flow;
   }
 
-  private static Node answer(RoundViewModel viewModel, TextSelection selection) {
+  private static Node answer(RoundViewModel viewModel, TextSelection selection, Node round) {
     ObservableStringValue markdown = viewModel.answer();
     ObservableDoubleValue scale = viewModel.zoomScale();
     ObservableBooleanValue hintShown = viewModel.hintShown();
@@ -157,11 +164,19 @@ public final class RoundView {
     HBox card = new HBox(14, edge, body);
     card.getStyleClass().add("answer-card");
     Node mnemonic = mnemonic(ai, scale, selection);
-    VBox parts = new VBox(12, card, mnemonic);
+    Node chat = chat(ai, scale, selection, round);
+    VBox parts = new VBox(12, card, mnemonic, chat);
     ScrollPane scroll = new ScrollPane(parts);
     scroll.setFitToWidth(true);
     Glide.to(mnemonic, scroll, ai.landings(AiAction.MNEMONIC));
-    Glide.to(card, scroll, ai.landings(AiAction.CONDENSE));
+    Glide.to(chat, scroll, ai.landings(AiAction.ASK));
+    ObservableIntegerValue condensed = ai.landings(AiAction.CONDENSE);
+    ObservableIntegerValue translated = ai.landings(AiAction.TRANSLATE);
+    Glide.to(
+        card,
+        scroll,
+        Bindings.createIntegerBinding(
+            () -> condensed.get() + translated.get(), condensed, translated));
     scroll.getStyleClass().add("round-scroll");
     VBox.setVgrow(scroll, Priority.ALWAYS);
     VBox area = new VBox(4, tabBar(ai), scroll);
@@ -180,6 +195,12 @@ public final class RoundView {
       button.getStyleClass().add("answer-tab");
       button.setFocusTraversable(false);
       button.setOnAction(event -> ai.select(tab));
+      if (tab == AnswerTab.TRANSLATION) {
+        StackPane flag = Flags.polishOrEnglish(ai.translationIntoPolish());
+        flag.setOpacity(0.8);
+        button.setGraphic(flag);
+        button.setContentDisplay(ContentDisplay.RIGHT);
+      }
       visible(button, Bindings.createBooleanBinding(() -> tabs.get().contains(tab), tabs));
       HighlightOutline.show(
           button, Bindings.createBooleanBinding(() -> selected.get() == tab, selected));
@@ -211,6 +232,109 @@ public final class RoundView {
     card.setId("round-mnemonic");
     visible(card, ai.mnemonicShown());
     return card;
+  }
+
+  private static Node chat(
+      AiPanelViewModel ai, ObservableDoubleValue scale, TextSelection selection, Node round) {
+    Label hint = label(ai.chatHint(), "muted");
+    hint.setWrapText(true);
+    ObservableObjectValue<List<FollowUpRow>> followUps = ai.followUps();
+    visible(hint, Bindings.createBooleanBinding(() -> followUps.get().isEmpty(), followUps));
+    BorderPane messages = new BorderPane();
+    messages
+        .centerProperty()
+        .bind(
+            Bindings.createObjectBinding(
+                () -> {
+                  VBox bubbles = new VBox(8);
+                  for (int index = 0; index < followUps.get().size(); index++) {
+                    FollowUpRow followUp = followUps.get().get(index);
+                    bubbles.getChildren().add(questionBubble(followUp.question()));
+                    bubbles.getChildren().add(reply(ai, followUp, index, scale.get(), selection));
+                  }
+                  return bubbles;
+                },
+                followUps,
+                scale));
+    TextField field = new TextField();
+    field.setId("round-chat-field");
+    field.getStyleClass().add("ai-field");
+    field.promptTextProperty().bind(ai.chatPrompt());
+    field.textProperty().bindBidirectional(ai.draft());
+    field.setOnAction(event -> ai.send());
+    HBox.setHgrow(field, Priority.ALWAYS);
+    FontIcon sendIcon = new FontIcon(Material2OutlinedMZ.SEND);
+    sendIcon.getStyleClass().addAll("icon-18", "icon-on-accent");
+    Button send = new Button(null, sendIcon);
+    send.setId("round-chat-send");
+    send.getStyleClass().addAll(Styles.ACCENT, "ai-send");
+    send.setFocusTraversable(false);
+    send.disableProperty().bind(ai.sendDisabled());
+    send.setOnAction(event -> {
+      ai.send();
+      ai.focusChat(true);
+    });
+    Tooltip.install(send, tooltip(ai.sendText()));
+    HBox fieldRow = new HBox(8, field, send);
+    fieldRow.setAlignment(Pos.CENTER);
+    VBox chat = new VBox(10, label(ai.chatTitle(), "mnemonic-caption"), hint, messages, fieldRow);
+    chat.getStyleClass().add("chat-card");
+    chat.setId("round-chat");
+    visible(chat, ai.chatShown());
+    ChatFocus.follow(field, round, ai.chatFocused(), chat.visibleProperty(), ai::focusChat);
+    return chat;
+  }
+
+  private static Node questionBubble(String text) {
+    Label question = new Label(text);
+    question.setWrapText(true);
+    question.getStyleClass().add("chat-bubble-text");
+    return bubble(question, "user", Pos.CENTER_RIGHT);
+  }
+
+  private static Node reply(
+      AiPanelViewModel ai, FollowUpRow followUp, int index, double scale, TextSelection selection) {
+    if (followUp.pending()) {
+      return bubble(new Label("…"), "model", Pos.CENTER_LEFT);
+    }
+    if (!followUp.failed()) {
+      return bubble(
+          new AnswerText(followUp.reply(), scale * BUBBLE_TEXT_SCALE, AnswerText.WHOLE, selection),
+          "model",
+          Pos.CENTER_LEFT);
+    }
+    FontIcon icon = new FontIcon(Material2OutlinedAL.ERROR_OUTLINE);
+    icon.getStyleClass().addAll("icon-18", "icon-danger");
+    Label error = label(ai.followUpFailedText(), "chat-error");
+    error.setWrapText(true);
+    Tooltip.install(error, new Tooltip(followUp.error()));
+    FontIcon retryIcon = new FontIcon(Material2OutlinedMZ.REFRESH);
+    retryIcon.getStyleClass().add("icon-18");
+    Button retry = new Button(null, retryIcon);
+    retry.textProperty().bind(ai.retryText());
+    retry.getStyleClass().add(Styles.SMALL);
+    retry.setFocusTraversable(false);
+    retry.disableProperty().bind(ai.retryFollowUpDisabled());
+    retry.setOnAction(event -> ai.retryFollowUp(index));
+    HBox failed = new HBox(8, icon, error, retry);
+    failed.setAlignment(Pos.CENTER_LEFT);
+    return bubble(failed, "model", Pos.CENTER_LEFT);
+  }
+
+  private static Node bubble(Node content, String side, Pos alignment) {
+    StackPane bubble = new StackPane(content);
+    bubble.setAlignment(Pos.CENTER_LEFT);
+    bubble.getStyleClass().addAll("chat-bubble", side);
+    bubble.setMaxWidth(BUBBLE_MAX_WIDTH);
+    HBox row = new HBox(bubble);
+    row.setAlignment(alignment);
+    return row;
+  }
+
+  private static Tooltip tooltip(ObservableStringValue text) {
+    Tooltip tooltip = new Tooltip();
+    tooltip.textProperty().bind(text);
+    return tooltip;
   }
 
   private static Node controls(RoundViewModel viewModel) {
