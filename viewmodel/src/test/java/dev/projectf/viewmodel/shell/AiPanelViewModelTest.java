@@ -282,6 +282,121 @@ final class AiPanelViewModelTest {
   }
 
   @Test
+  void theTranslationTargetIsTheLanguageTheUiIsNotIn() {
+    start(true, MEMORY);
+    press("Space");
+    boolean englishUi = ai.translationIntoPolish().get();
+    press("Ctrl+L");
+    boolean polishUi = ai.translationIntoPolish().get();
+
+    press("2");
+    answerRequests();
+
+    assertThat(List.of(englishUi, polishUi)).containsExactly(true, false);
+    assertThat(demoModel.translations).extracting(Locale::getLanguage).containsExactly("en");
+  }
+
+  @Test
+  void shiftTwoSwitchesTheTargetWithoutTranslatingAndTwoAsksInIt() {
+    start(true, MEMORY);
+    press("Space");
+
+    press("Shift+2");
+    boolean switched = ai.translationIntoPolish().get();
+    int asked = requests.size();
+    press("Ctrl+L");
+    boolean afterUiChange = ai.translationIntoPolish().get();
+    press("2");
+    answerRequests();
+
+    assertThat(List.of(switched, afterUiChange)).containsExactly(false, false);
+    assertThat(asked).isZero();
+    assertThat(demoModel.translations).extracting(Locale::getLanguage).containsExactly("en");
+  }
+
+  @Test
+  void theTranslationTabAppearsAndOpensInTheTargetLanguage() {
+    start(true, MEMORY);
+    press("Space");
+    press("4");
+    answerRequests();
+    press("2");
+    Tabs asking = tabs();
+
+    answerRequests();
+
+    assertThat(List.of(asking, tabs()))
+        .extracting(Tabs::tabs, Tabs::selected, Tabs::reply)
+        .containsExactly(
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.CONDENSED),
+                AnswerTab.CONDENSED,
+                "Condensed What is the heap?"),
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.CONDENSED, AnswerTab.TRANSLATION),
+                AnswerTab.TRANSLATION,
+                "What is the heap? in pl"));
+    assertThat(ai.landings(AiAction.TRANSLATE).get()).isEqualTo(1);
+  }
+
+  @Test
+  void aSecondTargetAsksAgainWhileTheFirstTranslationStaysKept() {
+    start(true, MEMORY);
+    press("Space");
+    press("2");
+    answerRequests();
+    press("Shift+2");
+    Tabs english = tabs();
+    String englishStatus = ai.actionStatus(AiAction.TRANSLATE).get();
+    press("2");
+    answerRequests();
+    Tabs englishLanded = tabs();
+    press("Shift+2");
+    Tabs polishAgain = tabs();
+    ai.select(AnswerTab.ANSWER);
+
+    press("2");
+
+    assertThat(List.of(english, englishLanded, polishAgain, tabs()))
+        .extracting(Tabs::tabs, Tabs::selected, Tabs::reply)
+        .containsExactly(
+            tuple(List.of(), AnswerTab.ANSWER, ""),
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.TRANSLATION),
+                AnswerTab.TRANSLATION,
+                "What is the heap? in en"),
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.TRANSLATION),
+                AnswerTab.TRANSLATION,
+                "What is the heap? in pl"),
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.TRANSLATION),
+                AnswerTab.TRANSLATION,
+                "What is the heap? in pl"));
+    assertThat(englishStatus).isEmpty();
+    assertThat(demoModel.translations).extracting(Locale::getLanguage).containsExactly("pl", "en");
+  }
+
+  @Test
+  void aTranslationLandingAfterTheTargetSwitchedLeavesTheCardOnItsTab() {
+    start(true, MEMORY);
+    press("Space");
+    press("2");
+    press("Shift+2");
+
+    answerRequests();
+    Tabs landed = tabs();
+    press("Shift+2");
+
+    assertThat(List.of(landed, tabs()))
+        .extracting(Tabs::tabs, Tabs::selected, Tabs::reply)
+        .containsExactly(
+            tuple(List.of(), AnswerTab.ANSWER, ""),
+            tuple(List.of(AnswerTab.ANSWER, AnswerTab.TRANSLATION), AnswerTab.ANSWER, ""));
+    assertThat(ai.landings(AiAction.TRANSLATE).get()).isZero();
+  }
+
+  @Test
   void theOverlayListsTheAiKeys() {
     start(true, MEMORY);
     shell.openOverlay();
@@ -293,7 +408,8 @@ final class AiPanelViewModelTest {
             tuple(List.of("1"), "Ask"),
             tuple(List.of("2"), "Translate"),
             tuple(List.of("3"), "Mnemonic"),
-            tuple(List.of("4"), "Condense"));
+            tuple(List.of("4"), "Condense"),
+            tuple(List.of("Shift+2"), "Switch the language of the Translation"));
   }
 
   private void start(boolean demo, Card... cards) {
@@ -356,6 +472,7 @@ final class AiPanelViewModelTest {
     private boolean failing;
     private int mnemonics;
     private int condenses;
+    private final List<Locale> translations = new ArrayList<>();
 
     private StubModel(boolean connected) {
       this.connected = connected;
@@ -383,7 +500,8 @@ final class AiPanelViewModelTest {
 
     @Override
     public String translate(Card card, Locale target) {
-      throw new UnsupportedOperationException();
+      translations.add(target);
+      return card.question() + " in " + target.getLanguage();
     }
 
     @Override

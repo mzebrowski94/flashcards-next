@@ -9,6 +9,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.stream.Stream;
@@ -29,7 +30,9 @@ import org.jspecify.annotations.Nullable;
 public final class AiPanelViewModel {
 
   private static final String TOGGLE_KEY = "0";
-  private static final Set<AiAction> BUILT = EnumSet.of(AiAction.MNEMONIC, AiAction.CONDENSE);
+  private static final String SWITCH_TARGET_KEY = "Shift+" + AiAction.TRANSLATE.key();
+  private static final Set<AiAction> BUILT =
+      EnumSet.of(AiAction.TRANSLATE, AiAction.MNEMONIC, AiAction.CONDENSE);
 
   private final ShellViewModel shell;
   private final Model sessionModel;
@@ -44,6 +47,7 @@ public final class AiPanelViewModel {
   private final BooleanProperty expandedDisconnected = new SimpleBooleanProperty(false);
   private final ObjectProperty<Card> card = new SimpleObjectProperty<>(RoundViewModel.NO_CARD);
   private final BooleanProperty wholeAnswer = new SimpleBooleanProperty();
+  private final ObjectProperty<@Nullable Language> chosenTarget;
 
   public AiPanelViewModel(
       ShellViewModel shell,
@@ -57,6 +61,7 @@ public final class AiPanelViewModel {
     this.uiThread = uiThread;
     this.background = background;
     model = new ReadOnlyObjectWrapper<>(sessionModel);
+    chosenTarget = new SimpleObjectProperty<>(shell.stored().getValue().translationTarget());
   }
 
   void follow(ObservableObjectValue<Card> shown, ObservableBooleanValue wholeAnswerShown) {
@@ -71,9 +76,15 @@ public final class AiPanelViewModel {
   List<Shortcut> shortcuts() {
     return Stream.concat(
             Stream.of(new Shortcut(List.of(TOGGLE_KEY), "ai.toggle", this::toggle)),
-            Stream.of(AiAction.values())
-                .map(action ->
-                    new Shortcut(List.of(action.key()), action.labelKey(), () -> run(action))))
+            Stream.concat(
+                Stream.of(AiAction.values())
+                    .map(action ->
+                        new Shortcut(List.of(action.key()), action.labelKey(), () -> run(action))),
+                Stream.of(
+                    new Shortcut(
+                        List.of(SWITCH_TARGET_KEY),
+                        "ai.translate.switch",
+                        this::switchTranslationTarget))))
         .toList();
   }
 
@@ -86,12 +97,17 @@ public final class AiPanelViewModel {
     if (!BUILT.contains(action) || !usable(action)) {
       return;
     }
-    CardResults shown = shown();
-    if (shown.replies.containsKey(action)) {
+    if (reply(shown(), action).isPresent()) {
       AnswerTab.of(action).ifPresent(this::select);
       return;
     }
     request(card.get(), action);
+  }
+
+  public void switchTranslationTarget() {
+    Language switched = target().other();
+    chosenTarget.set(switched);
+    shell.rememberTranslationTarget(switched);
   }
 
   public void select(AnswerTab tab) {
@@ -158,7 +174,7 @@ public final class AiPanelViewModel {
           if (shown.pending.contains(action)) {
             return shell.format("ai.working");
           }
-          return shown.replies.containsKey(action) ? shell.format("ai.done") : "";
+          return reply(shown, action).isPresent() ? shell.format("ai.done") : "";
         },
         dependencies(shell.languageProperty()));
   }
@@ -169,7 +185,12 @@ public final class AiPanelViewModel {
 
   public ObservableBooleanValue translationIntoPolish() {
     return Bindings.createBooleanBinding(
-        () -> shell.languageProperty().get() == Language.ENGLISH, shell.languageProperty());
+        () -> target() == Language.POLISH, chosenTarget, shell.languageProperty());
+  }
+
+  public ObservableStringValue switchTargetText() {
+    return Bindings.createStringBinding(
+        () -> shell.format("ai.translate.switchTip", SWITCH_TARGET_KEY), shell.languageProperty());
   }
 
   public ObservableBooleanValue errorShown() {
@@ -218,7 +239,8 @@ public final class AiPanelViewModel {
 
   public ObservableStringValue tabReply() {
     return Bindings.createStringBinding(
-        () -> selected().action().map(shown().replies::get).orElse(""), dependencies());
+        () -> selected().action().flatMap(action -> reply(shown(), action)).orElse(""),
+        dependencies());
   }
 
   public ObservableStringValue tabText(AnswerTab tab) {
@@ -264,9 +286,22 @@ public final class AiPanelViewModel {
     CardResults shown = shown();
     List<AnswerTab> tabs =
         Stream.of(AnswerTab.values())
-            .filter(tab -> tab.action().map(shown.replies::containsKey).orElse(true))
+            .filter(
+                tab -> tab.action().map(action -> reply(shown, action).isPresent()).orElse(true))
             .toList();
     return tabs.size() > 1 ? tabs : List.of();
+  }
+
+  private Optional<String> reply(CardResults results, AiAction action) {
+    return Optional.ofNullable(
+        action == AiAction.TRANSLATE
+            ? results.translations.get(target())
+            : results.replies.get(action));
+  }
+
+  private Language target() {
+    Language chosen = chosenTarget.get();
+    return chosen == null ? shell.languageProperty().get().other() : chosen;
   }
 
   private AnswerTab selected() {
@@ -280,10 +315,11 @@ public final class AiPanelViewModel {
     asking.failure = null;
     changed();
     Model askedModel = model.get();
+    Language target = target();
     background.execute(() -> {
       try {
-        String reply = ask(askedModel, asked, action);
-        uiThread.execute(() -> land(asked, action, reply));
+        String reply = ask(askedModel, asked, action, target);
+        uiThread.execute(() -> land(asked, action, target, reply));
       } catch (ModelException failure) {
         String detail = String.valueOf(failure.getMessage());
         uiThread.execute(() -> fail(asked, action, detail));
@@ -291,24 +327,30 @@ public final class AiPanelViewModel {
     });
   }
 
-  private static String ask(Model model, Card card, AiAction action) throws ModelException {
+  private static String ask(Model model, Card card, AiAction action, Language target)
+      throws ModelException {
     return switch (action) {
+      case TRANSLATE -> model.translate(card, target.locale());
       case MNEMONIC -> model.mnemonic(card);
       case CONDENSE -> model.condense(card);
-      case ASK, TRANSLATE -> throw new IllegalStateException("Not built yet: " + action);
+      case ASK -> throw new IllegalStateException("Not built yet: " + action);
     };
   }
 
-  private void land(Card asked, AiAction action, String reply) {
+  private void land(Card asked, AiAction action, Language target, String reply) {
     CardResults landed = results.computeIfAbsent(asked, any -> new CardResults());
     landed.pending.remove(action);
-    landed.replies.put(action, reply);
-    boolean onShownCard = asked.equals(card.get());
-    if (onShownCard && wholeAnswer.get()) {
+    if (action == AiAction.TRANSLATE) {
+      landed.translations.put(target, reply);
+    } else {
+      landed.replies.put(action, reply);
+    }
+    boolean landsOnShownCard = asked.equals(card.get()) && reply(landed, action).isPresent();
+    if (landsOnShownCard && wholeAnswer.get()) {
       AnswerTab.of(action).ifPresent(tab -> landed.tab = tab);
     }
     changed();
-    if (onShownCard) {
+    if (landsOnShownCard) {
       ReadOnlyIntegerWrapper count = landingsOf(action);
       count.set(count.get() + 1);
     }
@@ -334,7 +376,9 @@ public final class AiPanelViewModel {
   }
 
   private Observable[] dependencies(Observable... more) {
-    return Stream.concat(Stream.of(card, changes, model, wholeAnswer), Stream.of(more))
+    return Stream.concat(
+            Stream.of(card, changes, model, wholeAnswer, chosenTarget, shell.languageProperty()),
+            Stream.of(more))
         .toArray(Observable[]::new);
   }
 
@@ -343,6 +387,7 @@ public final class AiPanelViewModel {
   private static final class CardResults {
 
     private final Map<AiAction, String> replies = new EnumMap<>(AiAction.class);
+    private final Map<Language, String> translations = new EnumMap<>(Language.class);
     private final Set<AiAction> pending = EnumSet.noneOf(AiAction.class);
     private @Nullable Failure failure;
     private AnswerTab tab = AnswerTab.ANSWER;

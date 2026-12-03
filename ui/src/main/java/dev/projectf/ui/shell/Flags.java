@@ -1,7 +1,10 @@
 package dev.projectf.ui.shell;
 
+import javafx.beans.binding.Bindings;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Group;
 import javafx.scene.Node;
+import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
@@ -35,6 +38,14 @@ final class Flags {
             rectangle(WIDTH / 2 - 3, 0, 6, HEIGHT, white),
             rectangle(0, HEIGHT / 2 - 1.8, WIDTH, 3.6, red),
             rectangle(WIDTH / 2 - 1.8, 0, 3.6, HEIGHT, red)));
+  }
+
+  static StackPane polishOrEnglish(ObservableBooleanValue polish) {
+    Node polishFlag = polish();
+    Node englishFlag = unitedKingdom();
+    polishFlag.visibleProperty().bind(polish);
+    englishFlag.visibleProperty().bind(Bindings.not(polish));
+    return new StackPane(polishFlag, englishFlag);
   }
 
   private static Node framed(Group flag) {

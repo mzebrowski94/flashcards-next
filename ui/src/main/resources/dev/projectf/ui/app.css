@@ -443,6 +443,8 @@
   -fx-border-radius: 6;
 }
 
+.ai-flag-chip:hover { -fx-border-color: -color-accent-emphasis; }
+
 .ai-sweep {
   -fx-fill: transparent;
   -fx-stroke-width: 2.5;

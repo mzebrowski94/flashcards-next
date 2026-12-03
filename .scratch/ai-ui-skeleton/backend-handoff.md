@@ -58,3 +58,9 @@ public final class ModelException extends Exception { public ModelException(Stri
 ### The Condensed answer ([ticket 06](issues/06-condensed-answer-tabs.md))
 
 - `condense(card)` is called once per Card for the app run, on the same executor and with the same failure handling as the Mnemonic. A second Condense on that Card only switches to its tab. The reply is drawn in the answer card by the same Markdown renderer as the Card's answer, so it should use the Markdown the answers use and nothing richer.
+
+### The Translation ([ticket 07](issues/07-translation-tab.md))
+
+- `translate(card, target)` gets `Locale.forLanguageTag("pl")` or `Locale.ENGLISH`, nothing else; the request's target is fixed when it is asked, so a switch while it runs does not change it. Translate the answer only: the question is never sent for translation and never shown translated.
+- The target defaults to the language the UI is not in (`Language.other()`); the user switches it with the flag chip on the Translate button or `Shift+2`, and the choice is kept in `state.properties` as `translationTarget=POLISH|ENGLISH`. It is state, not configuration.
+- One call per Card and target for the app run: a second Translate in the same target only opens the tab, and the other target asks again while the first stays kept. The reply is drawn by the same Markdown renderer as the answer, so it should keep the answer's Markdown structure.

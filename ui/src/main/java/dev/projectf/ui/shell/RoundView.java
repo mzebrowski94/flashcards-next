@@ -19,6 +19,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
@@ -161,7 +162,13 @@ public final class RoundView {
     ScrollPane scroll = new ScrollPane(parts);
     scroll.setFitToWidth(true);
     Glide.to(mnemonic, scroll, ai.landings(AiAction.MNEMONIC));
-    Glide.to(card, scroll, ai.landings(AiAction.CONDENSE));
+    ObservableIntegerValue condensed = ai.landings(AiAction.CONDENSE);
+    ObservableIntegerValue translated = ai.landings(AiAction.TRANSLATE);
+    Glide.to(
+        card,
+        scroll,
+        Bindings.createIntegerBinding(
+            () -> condensed.get() + translated.get(), condensed, translated));
     scroll.getStyleClass().add("round-scroll");
     VBox.setVgrow(scroll, Priority.ALWAYS);
     VBox area = new VBox(4, tabBar(ai), scroll);
@@ -180,6 +187,12 @@ public final class RoundView {
       button.getStyleClass().add("answer-tab");
       button.setFocusTraversable(false);
       button.setOnAction(event -> ai.select(tab));
+      if (tab == AnswerTab.TRANSLATION) {
+        StackPane flag = Flags.polishOrEnglish(ai.translationIntoPolish());
+        flag.setOpacity(0.8);
+        button.setGraphic(flag);
+        button.setContentDisplay(ContentDisplay.RIGHT);
+      }
       visible(button, Bindings.createBooleanBinding(() -> tabs.get().contains(tab), tabs));
       HighlightOutline.show(
           button, Bindings.createBooleanBinding(() -> selected.get() == tab, selected));

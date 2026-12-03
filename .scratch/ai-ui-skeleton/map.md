@@ -34,6 +34,7 @@ On `main`, the Round has an AI panel with four AI actions (Ask, Translate, Mnemo
 - [Model port and the mock Model](issues/04-model-port-and-mock-model.md): `Model` port in `core.model` (blocking, `ModelException`, `FollowUp` record); `Model.none()` and `Model.mock()` (1.5 s, canned replies for the demo Cards, templates otherwise, "fail" fails a Follow-up).
 - [AI panel on the Round, with the Mnemonic](issues/05-ai-panel-in-the-round.md): `AiPanelViewModel` holds the AI results per Card for the app run, `RoundViewModel.start(…, demo)` picks `Model.mock()` or `Model.none()`; Mnemonic end to end with loading sweep, error and retry, glide; Ask, Translate, Condense drawn and keyed but inert.
 - [Condense: the Condensed answer in a tab](issues/06-condensed-answer-tabs.md): `AnswerTab` enum (Answer, Condensed; Translation is one more constant) with tabs, the selected tab and its reply in `AiPanelViewModel`, kept per Card; arrival on the shown Card opens the tab and glides to the top; `landings(AiAction)` per action.
+- [Translate: the answer in the other language](issues/07-translation-tab.md): Translations kept per Card and target `Language`; target defaults to `Language.other()` of the UI, switched by the flag chip or `Shift+2`, remembered as `translationTarget` in `state.properties`; `AnswerTab.TRANSLATION` with the target's flag.
 
 ## Not yet specified
 
