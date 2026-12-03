@@ -4,7 +4,7 @@ import dev.projectf.core.library.Card;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 final class MockModel implements Model {
@@ -21,7 +21,7 @@ final class MockModel implements Model {
   }
 
   @Override
-  public String condense(Card card) {
+  public String condense(Card card) throws ModelException {
     await();
     CannedReplies canned = DemoReplies.of(card);
     return canned != null
@@ -30,7 +30,7 @@ final class MockModel implements Model {
   }
 
   @Override
-  public String translate(Card card, Locale target) {
+  public String translate(Card card, Locale target) throws ModelException {
     await();
     CannedReplies canned = DemoReplies.of(card);
     boolean polish = target.getLanguage().equals("pl");
@@ -45,7 +45,7 @@ final class MockModel implements Model {
   }
 
   @Override
-  public String mnemonic(Card card) {
+  public String mnemonic(Card card) throws ModelException {
     await();
     CannedReplies canned = DemoReplies.of(card);
     return canned != null
@@ -66,7 +66,7 @@ final class MockModel implements Model {
   }
 
   @Override
-  public VoiceEvaluation evaluateVoiceAnswer(Card card, Recording recording) {
+  public VoiceEvaluation evaluateVoiceAnswer(Card card, Recording recording) throws ModelException {
     await();
     CannedReplies canned = DemoReplies.of(card);
     return canned != null
@@ -78,10 +78,13 @@ final class MockModel implements Model {
             "What a real Model heard would be here.");
   }
 
-  private void await() {
-    CompletableFuture.runAsync(
-            () -> {}, CompletableFuture.delayedExecutor(delay.toNanos(), TimeUnit.NANOSECONDS))
-        .join();
+  private void await() throws ModelException {
+    try {
+      new CountDownLatch(1).await(delay.toNanos(), TimeUnit.NANOSECONDS);
+    } catch (InterruptedException cancelled) {
+      Thread.currentThread().interrupt();
+      throw new ModelException("The call was cancelled.");
+    }
   }
 
   private static String template(String action, String quoted, String body) {

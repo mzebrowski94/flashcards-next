@@ -40,6 +40,7 @@ On `main`, the Round has an AI panel with five AI actions (Ask, Translate, Mnemo
 - [Translate: the answer in the other language](issues/07-translation-tab.md): Translations kept per Card and target `Language`; target defaults to `Language.other()` of the UI, switched by the flag chip or `Shift+2`, remembered as `translationTarget` in `state.properties`; `AnswerTab.TRANSLATION` with the target's flag.
 - [Ask: Follow-ups in a chat under the answer](issues/08-follow-ups-chat.md): the chat card under the Mnemonic, its Follow-ups kept per Card in `AiPanelViewModel`; `1` opens and focuses it, `Enter` sends, `Esc` leaves the field first; only answered earlier Follow-ups reach the Model; a failed one retries on its own bubble; `App` swallows the `KEY_TYPED` of a handled keystroke.
 - [Voice answer](issues/09-voice-answer.md): `5` toggles a simulated recording on the shown Card at any step; `Model.evaluateVoiceAnswer(Card, Recording)` returns a `VoiceEvaluation` shown in a card above the Mnemonic once the whole answer shows; `AiPanelViewModel` takes an `InstantSource`, `Ticker` drives the timer; five buttons do not fit 1040 px yet.
+- [Cancel](issues/10-cancel-ai-requests.md): `X` and a button after the gear cancel the shown Card's pending requests and recording; each `Request` has an undo, and a late reply lands only while its own `Request` is pending; `Future.cancel(false)` for now, because Error Prone's `Interruption` rejects `cancel(true)`; the mock's delay gives way to an interrupt.
 
 ## Not yet specified
 

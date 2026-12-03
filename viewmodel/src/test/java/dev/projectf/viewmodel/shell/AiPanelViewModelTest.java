@@ -33,11 +33,14 @@ final class AiPanelViewModelTest {
   private final RoundSummaryViewModel summary =
       new RoundSummaryViewModel(shell, () -> Instant.EPOCH);
   private final List<Runnable> requests = new ArrayList<>();
+  private final List<Runnable> heldReplies = new ArrayList<>();
+  private boolean holdingReplies;
   private final StubModel sessionModel = new StubModel(false);
   private final StubModel demoModel = new StubModel(true);
   private Instant now = Instant.EPOCH;
   private final AiPanelViewModel ai =
-      new AiPanelViewModel(shell, sessionModel, demoModel, Runnable::run, requests::add, () -> now);
+      new AiPanelViewModel(
+          shell, sessionModel, demoModel, this::onUiThread, requests::add, () -> now);
   private final RoundViewModel round = new RoundViewModel(shell, () -> Instant.EPOCH, summary, ai);
 
   @Test
@@ -673,6 +676,7 @@ final class AiPanelViewModelTest {
             tuple(List.of("4"), "Condense"),
             tuple(List.of("Shift+2"), "Switch the language of the Translation"),
             tuple(List.of("T"), "Next tab"),
+            tuple(List.of("X"), "Cancel the AI requests"),
             tuple(List.of("Enter"), "Send the Follow-up"));
   }
 
@@ -888,6 +892,198 @@ final class AiPanelViewModelTest {
         .extracting(Recorded::length)
         .containsExactly(Duration.ofSeconds(3), Duration.ofSeconds(3));
     assertThat(voice().row().verdict()).isEqualTo("Partly correct");
+  }
+
+  @Test
+  void theCancelButtonShowsOnlyWhileTheShownCardHasAPendingRequestOrARecording() {
+    start(true, MEMORY, LISTS);
+    press("Space");
+    boolean idle = ai.cancelShown().get();
+    press("3");
+    boolean pending = ai.cancelShown().get();
+    press("Space");
+    boolean otherCard = ai.cancelShown().get();
+    press("5");
+    boolean recording = ai.cancelShown().get();
+    press("5");
+    answerRequests();
+
+    assertThat(List.of(idle, pending, otherCard, recording, ai.cancelShown().get()))
+        .containsExactly(false, true, false, true, false);
+  }
+
+  @Test
+  void xCancelsEveryPendingRequestOfTheShownCardAndItsActionsAreUsableAgain() {
+    start(true, MEMORY);
+    press("Space");
+    press("1");
+    type("Why?");
+    press("2");
+    press("3");
+    press("4");
+    Panel asking = panel();
+
+    press("X");
+    Panel cancelled = panel();
+    answerRequests();
+
+    assertThat(List.of(asking, cancelled, panel()))
+        .extracting(
+            Panel::loading,
+            Panel::status,
+            Panel::mnemonicStatus,
+            Panel::mnemonicDisabled,
+            Panel::condenseDisabled,
+            Panel::mnemonic,
+            Panel::error)
+        .containsExactly(
+            tuple(true, "Working…", "Working…", true, true, "", ""),
+            tuple(false, "", "", false, false, "", ""),
+            tuple(false, "", "", false, false, "", ""));
+    assertThat(List.of(ai.cancelShown().get(), ai.sendDisabled().get(), tabs().tabs().isEmpty()))
+        .containsExactly(false, false, true);
+    assertThat(ai.landings(AiAction.MNEMONIC).get()).isZero();
+  }
+
+  @Test
+  void aRequestOnAnotherCardStillLandsAfterACancel() {
+    start(true, MEMORY, LISTS);
+    press("Space");
+    press("3");
+    press("Space");
+    press("Space");
+    press("3");
+
+    press("X");
+    answerRequests();
+    String otherCard = panel().mnemonic();
+    press("Left");
+
+    assertThat(List.of(otherCard, panel().mnemonic()))
+        .containsExactly("", "Mnemonic of What is the heap?");
+  }
+
+  @Test
+  void xDiscardsARunningRecordingWithoutAModelCall() {
+    start(true, MEMORY);
+    press("Space");
+    press("5");
+    now = now.plusSeconds(3);
+
+    press("X");
+    answerRequests();
+
+    assertThat(List.of(voice()))
+        .extracting(Voice::recording, Voice::loading, Voice::status, Voice::disabled, Voice::shown)
+        .containsExactly(tuple(false, false, "", false, false));
+    assertThat(demoModel.recordings).extracting(Recorded::length).isEmpty();
+  }
+
+  @Test
+  void aReplyOrAFailureArrivingAfterACancelLandsNowhere() {
+    start(true, MEMORY);
+    press("Space");
+    holdingReplies = true;
+    press("3");
+    answerRequests();
+    press("X");
+    releaseReplies();
+    Panel lateReply = panel();
+    demoModel.failing = true;
+    press("3");
+    answerRequests();
+    press("X");
+    releaseReplies();
+
+    assertThat(List.of(lateReply, panel()))
+        .extracting(Panel::loading, Panel::mnemonicStatus, Panel::mnemonic, Panel::error)
+        .containsExactly(tuple(false, "", "", ""), tuple(false, "", "", ""));
+    assertThat(List.of(demoModel.mnemonics, ai.landings(AiAction.MNEMONIC).get()))
+        .containsExactly(2, 0);
+  }
+
+  @Test
+  void aCancelledFollowUpLeavesTheChatAndItsQuestionGoesBackIntoAnEmptyField() {
+    start(true, MEMORY);
+    press("Space");
+    press("1");
+    type("Why?");
+    press("X");
+    Chat emptyField = chat();
+    typing("Enter");
+    ai.draft().set("And how?");
+
+    press("X");
+    answerRequests();
+
+    assertThat(List.of(emptyField, chat()))
+        .extracting(chat -> chat.followUps().size(), Chat::loading, Chat::draft)
+        .containsExactly(tuple(0, false, "Why?"), tuple(0, false, "And how?"));
+  }
+
+  @Test
+  void aCancelledRetryLeavesTheFollowUpFailedAsBefore() {
+    demoModel.failing = true;
+    start(true, MEMORY);
+    press("Space");
+    press("1");
+    type("Why?");
+    answerRequests();
+    demoModel.failing = false;
+    ai.retryFollowUp(0);
+
+    press("X");
+    answerRequests();
+
+    assertThat(chat().followUps())
+        .extracting(FollowUpRow::question, FollowUpRow::reply, FollowUpRow::error)
+        .containsExactly(tuple("Why?", "", "The Model is down."));
+  }
+
+  @Test
+  void aCancelledEvaluationKeepsTheEarlierOne() {
+    start(true, MEMORY);
+    press("Space");
+    press("5");
+    press("5");
+    answerRequests();
+    press("5");
+    press("5");
+
+    press("X");
+    answerRequests();
+
+    assertThat(List.of(voice()))
+        .extracting(Voice::loading, Voice::status, Voice::shown, voice -> voice.row().verdict())
+        .containsExactly(tuple(false, "100 %", true, "Correct"));
+    assertThat(demoModel.recordings).extracting(Recorded::card).containsExactly(MEMORY);
+  }
+
+  @Test
+  void xDoesNothingWithNothingToCancelAndTypesInTheChatField() {
+    start(true, MEMORY);
+    press("Space");
+    boolean idle = shell.press("X", false);
+    press("3");
+    press("1");
+
+    boolean typed = shell.press("X", true);
+
+    assertThat(List.of(idle, typed, ai.loading().get())).containsExactly(false, false, true);
+  }
+
+  private void onUiThread(Runnable task) {
+    if (holdingReplies) {
+      heldReplies.add(task);
+    } else {
+      task.run();
+    }
+  }
+
+  private void releaseReplies() {
+    List<Runnable> waiting = List.copyOf(heldReplies);
+    heldReplies.clear();
+    waiting.forEach(Runnable::run);
   }
 
   private void start(boolean demo, Card... cards) {

@@ -73,6 +73,7 @@ final class AiPanelView {
             status,
             spacer,
             gear,
+            cancel(viewModel),
             chevron,
             new KeyBadge(viewModel.toggleKey()));
     header.setId("ai-header");
@@ -81,6 +82,34 @@ final class AiPanelView {
     header.setCursor(Cursor.HAND);
     header.setOnMouseClicked(event -> viewModel.toggle());
     return header;
+  }
+
+  private static Node cancel(AiPanelViewModel viewModel) {
+    HBox graphic =
+        new HBox(
+            6,
+            icon(Material2OutlinedAL.CLOSE, "icon-20", "icon-muted"),
+            new KeyBadge(viewModel.cancelKey()));
+    graphic.setAlignment(Pos.CENTER_LEFT);
+    Button cancel = new Button(null, graphic);
+    cancel.getStyleClass().add(Styles.FLAT);
+    cancel.setId("ai-cancel");
+    cancel.setFocusTraversable(false);
+    cancel.accessibleTextProperty().bind(viewModel.cancelText());
+    Tooltip tip = new Tooltip();
+    tip.textProperty().bind(viewModel.cancelText());
+    cancel.setTooltip(tip);
+    cancel.setOnAction(event -> viewModel.cancel());
+    cancel.addEventHandler(
+        MouseEvent.MOUSE_PRESSED,
+        event -> {
+          viewModel.cancel();
+          event.consume();
+        });
+    cancel.addEventHandler(MouseEvent.MOUSE_RELEASED, MouseEvent::consume);
+    cancel.addEventHandler(MouseEvent.MOUSE_CLICKED, MouseEvent::consume);
+    shown(cancel, viewModel.cancelShown());
+    return cancel;
   }
 
   private static Node message(AiPanelViewModel viewModel) {

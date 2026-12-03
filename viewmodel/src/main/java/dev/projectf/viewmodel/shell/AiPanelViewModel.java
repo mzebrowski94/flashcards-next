@@ -12,14 +12,14 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javafx.beans.Observable;
@@ -44,6 +44,7 @@ public final class AiPanelViewModel {
   private static final String SWITCH_TARGET_KEY = "Shift+" + AiAction.TRANSLATE.key();
   private static final String SEND_KEY = "Enter";
   private static final String NEXT_TAB_KEY = "T";
+  private static final String CANCEL_KEY = "X";
   private static final Language DEFAULT_TARGET = Language.ENGLISH;
 
   private final ShellViewModel shell;
@@ -112,6 +113,8 @@ public final class AiPanelViewModel {
                         "ai.translate.switch",
                         this::switchTranslationTarget),
                     new Shortcut(List.of(NEXT_TAB_KEY), "ai.tab.next", this::nextTab),
+                    new Shortcut(
+                        List.of(CANCEL_KEY), "ai.cancel", pressed -> cancel(), this::cancellable),
                     new Shortcut(
                         List.of(SEND_KEY), "ai.chat.send", pressed -> send(), this::typing))))
         .toList();
@@ -189,6 +192,17 @@ public final class AiPanelViewModel {
     return draft;
   }
 
+  public void cancel() {
+    CardResults shown = shown();
+    if (recordingShown()) {
+      recordingCard = null;
+    }
+    List<Request> cancelled = List.copyOf(shown.pending.values());
+    shown.pending.clear();
+    cancelled.forEach(Request::cancel);
+    changed();
+  }
+
   public void retry() {
     Failure failure = shown().failure;
     Recording recording = shown().recording;
@@ -212,8 +226,20 @@ public final class AiPanelViewModel {
   }
 
   public ObservableBooleanValue recording() {
-    return Bindings.createBooleanBinding(
-        () -> recordingCard != null && recordingCard.equals(card.get()), dependencies());
+    return Bindings.createBooleanBinding(this::recordingShown, dependencies());
+  }
+
+  public ObservableBooleanValue cancelShown() {
+    return Bindings.createBooleanBinding(this::cancellable, dependencies());
+  }
+
+  public ObservableStringValue cancelText() {
+    return Bindings.createStringBinding(
+        () -> shell.format("ai.cancelTip", CANCEL_KEY), shell.languageProperty());
+  }
+
+  public String cancelKey() {
+    return CANCEL_KEY;
   }
 
   public ObservableBooleanValue connected() {
@@ -261,7 +287,7 @@ public final class AiPanelViewModel {
           if (action == AiAction.VOICE_ANSWER && recordingCard != null) {
             return shell.format("ai.voiceAnswer.recording", elapsed());
           }
-          if (shown.pending.contains(action)) {
+          if (shown.pending.containsKey(action)) {
             return shell.format("ai.working");
           }
           if (action == AiAction.VOICE_ANSWER) {
@@ -454,15 +480,23 @@ public final class AiPanelViewModel {
     if (action == AiAction.VOICE_ANSWER) {
       return model.get().connected()
           && !card.get().equals(RoundViewModel.NO_CARD)
-          && !shown().pending.contains(action);
+          && !shown().pending.containsKey(action);
     }
     return model.get().connected()
         && wholeAnswer.get()
-        && (action == AiAction.ASK || !shown().pending.contains(action));
+        && (action == AiAction.ASK || !shown().pending.containsKey(action));
+  }
+
+  private boolean recordingShown() {
+    return recordingCard != null && recordingCard.equals(card.get());
+  }
+
+  private boolean cancellable() {
+    return recordingShown() || !shown().pending.isEmpty();
   }
 
   private boolean sendable() {
-    return usable(AiAction.ASK) && !shown().pending.contains(AiAction.ASK);
+    return usable(AiAction.ASK) && !shown().pending.containsKey(AiAction.ASK);
   }
 
   private void openChat() {
@@ -503,16 +537,16 @@ public final class AiPanelViewModel {
   }
 
   private void request(Card asked, AiAction action) {
-    CardResults asking = results.computeIfAbsent(asked, any -> new CardResults());
-    asking.pending.add(action);
-    asking.failure = null;
-    changed();
+    resultsOf(asked).failure = null;
     Model askedModel = model.get();
     Language target = target();
     call(
+        asked,
+        action,
         () -> ask(askedModel, asked, action, target),
         reply -> land(asked, action, target, reply),
-        detail -> fail(asked, action, detail));
+        detail -> fail(asked, action, detail),
+        () -> {});
   }
 
   private void askFollowUp(Card asked, CardResults asking, int index) {
@@ -522,15 +556,15 @@ public final class AiPanelViewModel {
             .filter(Exchange::answered)
             .map(Exchange::followUp)
             .toList();
+    String earlierError = exchange.error;
     exchange.error = "";
-    asking.pending.add(AiAction.ASK);
-    changed();
     Model askedModel = model.get();
     call(
+        asked,
+        AiAction.ASK,
         () -> askedModel.followUp(asked, earlier, exchange.question),
         reply -> {
           exchange.reply = reply;
-          asking.pending.remove(AiAction.ASK);
           changed();
           if (asked.equals(card.get())) {
             glide(AiAction.ASK);
@@ -538,9 +572,20 @@ public final class AiPanelViewModel {
         },
         detail -> {
           exchange.error = detail;
-          asking.pending.remove(AiAction.ASK);
           changed();
-        });
+        },
+        () -> unask(asking, exchange, earlierError));
+  }
+
+  private void unask(CardResults asking, Exchange exchange, String earlierError) {
+    if (!earlierError.isEmpty()) {
+      exchange.error = earlierError;
+      return;
+    }
+    asking.followUps.remove(exchange);
+    if (draft.get().isBlank()) {
+      draft.set(exchange.question);
+    }
   }
 
   private void toggleRecording() {
@@ -564,22 +609,23 @@ public final class AiPanelViewModel {
 
   private void evaluate(Card asked, Recording recording) {
     CardResults asking = resultsOf(asked);
+    Recording earlierRecording = asking.recording;
     asking.recording = recording;
-    asking.pending.add(AiAction.VOICE_ANSWER);
     asking.failure = null;
-    changed();
     Model askedModel = model.get();
     call(
+        asked,
+        AiAction.VOICE_ANSWER,
         () -> askedModel.evaluateVoiceAnswer(asked, recording),
         evaluation -> {
-          asking.pending.remove(AiAction.VOICE_ANSWER);
           asking.evaluation = evaluation;
           changed();
           if (asked.equals(card.get()) && wholeAnswer.get()) {
             glide(AiAction.VOICE_ANSWER);
           }
         },
-        detail -> fail(asked, AiAction.VOICE_ANSWER, detail));
+        detail -> fail(asked, AiAction.VOICE_ANSWER, detail),
+        () -> asking.recording = earlierRecording);
   }
 
   private String elapsed() {
@@ -608,16 +654,39 @@ public final class AiPanelViewModel {
         evaluation.transcript());
   }
 
-  private <T> void call(Call<T> call, Consumer<T> landing, Consumer<String> failing) {
-    background.execute(() -> {
-      try {
-        T reply = call.reply();
-        uiThread.execute(() -> landing.accept(reply));
-      } catch (ModelException failure) {
-        String detail = String.valueOf(failure.getMessage());
-        uiThread.execute(() -> failing.accept(detail));
-      }
-    });
+  private <T> void call(
+      Card asked,
+      AiAction action,
+      Call<T> call,
+      Consumer<T> landing,
+      Consumer<String> failing,
+      Runnable undo) {
+    CardResults asking = resultsOf(asked);
+    Request request = new Request(undo);
+    asking.pending.put(action, request);
+    changed();
+    FutureTask<@Nullable Void> task =
+        new FutureTask<>(
+            () -> {
+              try {
+                T reply = call.reply();
+                uiThread.execute(() -> {
+                  if (asking.pending.remove(action, request)) {
+                    landing.accept(reply);
+                  }
+                });
+              } catch (ModelException failure) {
+                String detail = String.valueOf(failure.getMessage());
+                uiThread.execute(() -> {
+                  if (asking.pending.remove(action, request)) {
+                    failing.accept(detail);
+                  }
+                });
+              }
+            },
+            null);
+    request.call = task;
+    background.execute(task);
   }
 
   private static String ask(Model model, Card card, AiAction action, Language target)
@@ -632,8 +701,7 @@ public final class AiPanelViewModel {
   }
 
   private void land(Card asked, AiAction action, Language target, String reply) {
-    CardResults landed = results.computeIfAbsent(asked, any -> new CardResults());
-    landed.pending.remove(action);
+    CardResults landed = resultsOf(asked);
     if (action == AiAction.TRANSLATE) {
       landed.translations.put(target, reply);
     } else {
@@ -655,8 +723,7 @@ public final class AiPanelViewModel {
   }
 
   private void fail(Card asked, AiAction action, String detail) {
-    CardResults failed = results.computeIfAbsent(asked, any -> new CardResults());
-    failed.pending.remove(action);
+    CardResults failed = resultsOf(asked);
     failed.failure = new Failure(action, detail);
     changed();
   }
@@ -692,6 +759,23 @@ public final class AiPanelViewModel {
     T reply() throws ModelException;
   }
 
+  private static final class Request {
+
+    private final Runnable undo;
+    private @Nullable Future<?> call;
+
+    private Request(Runnable undo) {
+      this.undo = undo;
+    }
+
+    private void cancel() {
+      undo.run();
+      if (call != null) {
+        call.cancel(false);
+      }
+    }
+  }
+
   private static final class Exchange {
 
     private final String question;
@@ -719,7 +803,7 @@ public final class AiPanelViewModel {
 
     private final Map<AiAction, String> replies = new EnumMap<>(AiAction.class);
     private final Map<Language, String> translations = new EnumMap<>(Language.class);
-    private final Set<AiAction> pending = EnumSet.noneOf(AiAction.class);
+    private final Map<AiAction, Request> pending = new EnumMap<>(AiAction.class);
     private final List<Exchange> followUps = new ArrayList<>();
     private boolean chatOpen;
     private String draft = "";

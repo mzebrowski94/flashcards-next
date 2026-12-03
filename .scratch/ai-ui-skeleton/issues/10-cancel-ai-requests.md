@@ -1,5 +1,5 @@
 Type: task
-Status: ready-for-agent
+Status: resolved
 Blocked by: 09
 
 # Cancel: stop the AI requests of the shown Card
@@ -24,3 +24,15 @@ Blocked by: 09
 - `CLAUDE.md` "Done" holds.
 
 ## Answer
+
+`X` and a cancel button in the AI panel's bar cancel the shown Card's pending requests and its running recording.
+
+- **ViewModel.** `AiPanelViewModel.cancel()` empties the shown Card's pending requests and discards a recording on it without a Model call. Each pending request is a `Request` in `CardResults.pending` (now a `Map<AiAction, Request>`). A `Request` holds its `FutureTask` and an undo. A reply or a failure lands only while its own `Request` is still pending (`pending.remove(action, request)` on the UI thread), so a late one is dropped. The undos: a new Follow-up leaves the chat, and its question goes back into the field when the field is blank; a cancelled retry of a failed Follow-up shows its earlier error again; an evaluation puts back the Card's earlier `Recording`, so the earlier Evaluation stays. Mnemonic, Condense and Translate need no undo, because the error line was already cleared when they were asked and nothing else changed. `cancelShown()` drives the button. `cancelText()` gives "Cancel the AI requests (X)" / "Anuluj zapytania do AI (X)". The `X` `Shortcut` (`ai.cancel`) is active only while `cancelShown()` holds; it does not fire while typing in the chat field. The overlay lists every Round shortcut, active or not, so the `X` row is always there, like `Enter`.
+- **No interruption yet.** The ticket asks for `Future.cancel(true)`, but Error Prone's `Interruption` check, an error in `config/errorprone.cfg`, rejects it, and Checkstyle forbids `@SuppressWarnings`. The ViewModel calls `cancel(false)`: a queued call never runs, and a running call runs to its end before its reply is dropped. The UI is the same either way. See Next.
+- **Mock Model.** Its delay now waits on `new CountDownLatch(1).await(delay, NANOSECONDS)`. An interrupt stops it at once and throws `ModelException("The call was cancelled.")` with the flag restored, so the four methods that did not declare `throws ModelException` now do. `MockModelTest` interrupts a one-hour call and checks that it throws at once and keeps the interrupt.
+- **View.** `AiPanelView` puts a flat `#ai-cancel` button (`Material2OutlinedAL.CLOSE` plus an `X` key badge, both inside the button) after the gear, shown while `cancelShown()` holds. Its tooltip and accessible text are `cancelText()`. It cancels on mouse press and consumes the press, release and click, so the header does not toggle the panel. `onAction` also cancels, for accessibility. No TestFX test covers it, and it was not seen running.
+- **Tests.** `AiPanelViewModelTest` covers every item of the ticket's list. To test a late reply, the test's `UiThread` can hold replies: the Model has replied, `X` comes, then the reply is let through. `RoundViewModelTest` and the AI overlay test have the `X` row.
+- `GLOSSARY.md` is unchanged: Cancel is only the button's label and the key's name.
+- [backend-handoff.md](../backend-handoff.md) has a Cancel section, committed on its own.
+
+Next: the human decides whether `Future.cancel(true)` may be used. To allow it, either drop `-Xep:Interruption:ERROR` from `config/errorprone.cfg`, or let Checkstyle accept `@SuppressWarnings("Interruption")` on `AiPanelViewModel.Request.cancel()`. Then change `call.cancel(false)` to `call.cancel(true)`. That is safe with the app's virtual-thread-per-task executor, because each task has its own thread. Until then a cancelled real call keeps running, and costs its tokens, until it ends. The hand test should check the cancel button beside the gear: whether `CLOSE` reads well there, that the gear and both sweeps stop at once, and that a click does not collapse the panel. Ending the Round while recording still does not stop the recording (ticket 09's Next); `X` before `Esc` does.

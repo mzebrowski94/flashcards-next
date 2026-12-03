@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 final class MockModelTest {
 
@@ -31,6 +32,16 @@ final class MockModelTest {
       demoCards.stream().filter(card -> card.deck().equals("Core Java")).findFirst().orElseThrow();
   private final Card otherCard =
       new Card("What is a monad?", "A monoid in the category of endofunctors.", "FP", List.of());
+
+  @Test
+  @Timeout(10)
+  void anInterruptedCallStopsWaitingAtOnceAndKeepsTheInterrupt() {
+    Model slow = Model.mock(Duration.ofHours(1));
+    Thread.currentThread().interrupt();
+
+    assertThatThrownBy(() -> slow.mnemonic(otherCard)).isInstanceOf(ModelException.class);
+    assertThat(Thread.interrupted()).isTrue();
+  }
 
   @Test
   void saysTheModelIsConnected() {

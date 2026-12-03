@@ -376,6 +376,7 @@ final class RoundViewModelTest {
             tuple(List.of("5"), "Voice answer"),
             tuple(List.of("Shift+2"), "Switch the language of the Translation"),
             tuple(List.of("T"), "Next tab"),
+            tuple(List.of("X"), "Cancel the AI requests"),
             tuple(List.of("Enter"), "Send the Follow-up"),
             tuple(List.of("-"), "Smaller text"),
             tuple(List.of("+"), "Larger text"),
