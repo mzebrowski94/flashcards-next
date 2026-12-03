@@ -64,6 +64,7 @@ public final class App extends Application {
   private @Nullable Stage stage;
   private @Nullable ShellViewModel shell;
   private Rectangle2D normalBounds = Rectangle2D.EMPTY;
+  private boolean keystrokeHandled;
 
   public App() {
     this(
@@ -135,7 +136,8 @@ public final class App extends Application {
     scene.addEventFilter(
         KeyEvent.KEY_PRESSED,
         event -> {
-          if (viewModel.press(pressedKeys(event), typing(scene))) {
+          keystrokeHandled = viewModel.press(pressedKeys(event), typing(scene));
+          if (keystrokeHandled) {
             event.consume();
           }
         });
@@ -143,10 +145,14 @@ public final class App extends Application {
         KeyEvent.KEY_TYPED,
         event -> {
           String character = event.getCharacter();
-          if (KeyCode.getKeyCode(character) == null && viewModel.press(character, typing(scene))) {
+          if (keystrokeHandled
+              || (KeyCode.getKeyCode(character) == null
+                  && viewModel.press(character, typing(scene)))) {
+            keystrokeHandled = false;
             event.consume();
           }
         });
+    scene.addEventFilter(KeyEvent.KEY_RELEASED, event -> keystrokeHandled = false);
     viewModel.colourModeProperty().subscribe(mode -> applyColourMode(root, mode));
     stage.titleProperty().bind(viewModel.appName());
     stage.setMinWidth(MIN_WIDTH);

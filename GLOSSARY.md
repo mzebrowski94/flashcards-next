@@ -61,6 +61,9 @@ _Avoid_: AI, LLM, assistant, backend.
 **Follow-up**: a question the user asks the Model about a Card, together with the Model's reply.
 _Avoid_: question, chat message, prompt.
 
+**Chat**: the card under a Card's answer, titled "Ask", that holds the Card's Follow-ups and the field that sends a new one; `1` opens it, and a Card with Follow-ups shows it by itself.
+_Avoid_: conversation, thread.
+
 **AI panel**: the panel of the Round between the answer and the navigation buttons that holds the AI actions; `0` collapses or expands it.
 _Avoid_: AI bar, assistant panel, toolbar.
 

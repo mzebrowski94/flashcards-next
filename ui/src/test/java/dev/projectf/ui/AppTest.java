@@ -24,6 +24,7 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.input.Clipboard;
@@ -280,6 +281,30 @@ final class AppTest {
             List.of("round-confirm-cancel"),
             List.of("round-confirm-end"));
     assertThat(moved).extracting(placements -> placements).containsOnly(opened);
+  }
+
+  @Test
+  void oneFocusesTheChatFieldWhereDigitsTypeAndEscLeavesItBeforeEndingTheRound(FxRobot robot)
+      throws TimeoutException {
+    robot.type(KeyCode.DIGIT3);
+    TreeView<TreeRowViewModel> tree = robot.lookup("#deck-tree").query();
+    WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> tree.getExpandedItemCount() > 0);
+    robot.press(KeyCode.CONTROL).type(KeyCode.A).release(KeyCode.CONTROL);
+    robot.type(KeyCode.ENTER);
+    robot.type(KeyCode.SPACE);
+    robot.type(KeyCode.DIGIT1);
+    TextField field = robot.lookup("#round-chat-field").queryAs(TextField.class);
+    Node confirmation = robot.lookup("#round-confirmation").query();
+    boolean focused = field.isFocused();
+    robot.type(KeyCode.DIGIT2, KeyCode.SPACE, KeyCode.DIGIT3);
+    String typed = field.getText();
+    robot.type(KeyCode.ESCAPE);
+    List<Boolean> leftTheField = List.of(field.isFocused(), confirmation.isVisible());
+    robot.type(KeyCode.ESCAPE);
+
+    assertThat(List.of(focused, confirmation.isVisible())).containsExactly(true, true);
+    assertThat(typed).isEqualTo("2 3");
+    assertThat(leftTheField).containsExactly(false, false);
   }
 
   private static List<String> accented(FxRobot robot) {
