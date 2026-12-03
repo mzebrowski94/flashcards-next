@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableStringValue;
 import org.jspecify.annotations.Nullable;
@@ -28,6 +29,7 @@ public final class HomeViewModel {
   private final Path startFolder;
   private final DemoLibrary demoLibrary;
   private final Highlight highlight;
+  private final ReadOnlyStringWrapper modelConfigProblem = new ReadOnlyStringWrapper("");
 
   public HomeViewModel(
       ShellViewModel shell,
@@ -86,6 +88,34 @@ public final class HomeViewModel {
 
   public void exit() {
     shell.quit();
+  }
+
+  public void warnModelConfig(String problem) {
+    modelConfigProblem.set(problem);
+  }
+
+  public void dismissModelConfigWarning() {
+    modelConfigProblem.set("");
+  }
+
+  public ObservableBooleanValue modelConfigWarningShown() {
+    return modelConfigProblem.isNotEmpty();
+  }
+
+  public ObservableStringValue modelConfigWarningTitle() {
+    return shell.text("home.modelConfig.title");
+  }
+
+  public ObservableStringValue modelConfigWarningText() {
+    return shell.text("home.modelConfig.text");
+  }
+
+  public ObservableStringValue modelConfigProblem() {
+    return modelConfigProblem.getReadOnlyProperty();
+  }
+
+  public ObservableStringValue dismissText() {
+    return shell.text("home.dismiss");
   }
 
   public ObservableBooleanValue resumeDisabled() {

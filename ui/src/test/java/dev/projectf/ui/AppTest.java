@@ -64,7 +64,8 @@ final class AppTest {
     try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
       state.store(writer, null);
     }
-    new App(new StateFile(file)).start(stage);
+    new App(new StateFile(file), new ConfigFile(stateDirectory.resolve("config.properties")))
+        .start(stage);
   }
 
   @Test

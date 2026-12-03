@@ -161,6 +161,11 @@
 
 .notice-title { -fx-font-weight: bold; }
 
+.notice.toast {
+  -fx-padding: 12 12 12 16;
+  -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.18), 16, 0, 0, 4);
+}
+
 .deck-tree, .deck-tree:focused { -fx-background-color: transparent; -fx-border-color: transparent; }
 
 .deck-tree .tree-row {

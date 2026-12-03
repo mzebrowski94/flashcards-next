@@ -7,10 +7,13 @@ import static dev.projectf.viewmodel.shell.Screen.SESSION_SETUP;
 
 import atlantafx.base.theme.NordDark;
 import atlantafx.base.theme.NordLight;
+import dev.projectf.core.config.ConfigBinder;
+import dev.projectf.core.config.ConfigException;
 import dev.projectf.core.library.CardFormat;
 import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.library.LibraryScanner;
 import dev.projectf.core.model.Model;
+import dev.projectf.core.model.ModelConfig;
 import dev.projectf.ui.fx.FxLibraryChooser;
 import dev.projectf.ui.fx.FxSystemColourScheme;
 import dev.projectf.ui.fx.FxUiThread;
@@ -61,21 +64,26 @@ public final class App extends Application {
   private static final PseudoClass DARK = PseudoClass.getPseudoClass("dark");
 
   private final StateStore store;
+  private final ConfigFile config;
   private @Nullable Stage stage;
   private @Nullable ShellViewModel shell;
   private Rectangle2D normalBounds = Rectangle2D.EMPTY;
 
   public App() {
     this(
-        new StateFile(
-            StateFile.location(
-                System.getProperty("os.name"),
-                System.getenv(),
-                Path.of(System.getProperty("user.home")))));
+        StateFile.location(
+            System.getProperty("os.name"),
+            System.getenv(),
+            Path.of(System.getProperty("user.home"))));
   }
 
-  App(StateStore store) {
+  private App(Path stateFile) {
+    this(new StateFile(stateFile), new ConfigFile(stateFile.resolveSibling(ConfigFile.FILE_NAME)));
+  }
+
+  App(StateStore store, ConfigFile config) {
     this.store = store;
+    this.config = config;
   }
 
   @Override
@@ -89,8 +97,15 @@ public final class App extends Application {
     RoundSummaryViewModel summary = new RoundSummaryViewModel(viewModel, clock);
     FxUiThread uiThread = new FxUiThread();
     Executor background = Executors.newVirtualThreadPerTaskExecutor();
+    Model sessionModel = Model.none();
+    String configProblem = "";
+    try {
+      sessionModel = Model.of(ConfigBinder.bind(ModelConfig.class, config.load()));
+    } catch (ConfigException e) {
+      configProblem = config.path() + ": " + e.getMessage();
+    }
     AiPanelViewModel ai =
-        new AiPanelViewModel(viewModel, Model.none(), Model.mock(), uiThread, background);
+        new AiPanelViewModel(viewModel, sessionModel, Model.mock(), uiThread, background);
     RoundViewModel round = new RoundViewModel(viewModel, clock, summary, ai);
     SessionSetupViewModel sessionSetup =
         new SessionSetupViewModel(
@@ -108,6 +123,9 @@ public final class App extends Application {
             chooser,
             Path.of(System.getProperty("user.home")),
             DemoLibrary.bundled());
+    if (!configProblem.isEmpty()) {
+      home.warnModelConfig(configProblem);
+    }
     viewModel.declareShortcuts(HOME, home.shortcuts());
     viewModel.declareShortcuts(SESSION_SETUP, sessionSetup.shortcuts());
     Parent root =

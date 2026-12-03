@@ -81,10 +81,27 @@ error=$(printf '%s\n' "$message" | awk \
   }
 ')
 case $? in
-  0) exit 0 ;;
+  0) ;;
   1) ;;
   *) exit 2 ;;
 esac
+
+# Each configuration key the commit adds or changes in a default file (the
+# <Name>Config.properties resource of a configuration record) needs its own
+# Config-Key: trailer.
+if [ -z "$error" ]; then
+  keys=$(git diff --cached --no-color --unified=0 -- \
+    ':(glob)**/src/main/resources/**/*Config.properties' |
+    sed -n -e 's/\r$//' -e 's/^+[ \t]*\([^-+#! \t=:][^ \t=:]*\).*/\1/p' | sort -u) || exit 2
+  for key in $keys; do
+    if ! printf '%s\n' "$message" |
+      awk -v key="$key" '$1 == "Config-Key:" && $2 == key { found = 1 } END { exit !found }'; then
+      error="commit-msg: the commit adds or changes the configuration key $key; add the trailer 'Config-Key: $key'"
+      break
+    fi
+  done
+  [ -z "$error" ] && exit 0
+fi
 
 cat >&2 <<EOF
 $error

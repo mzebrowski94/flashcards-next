@@ -55,6 +55,43 @@ final class HomeViewModelTest {
               ai));
 
   @Test
+  void aBrokenModelConfigurationShowsAToastOnHomeUntilDismissed() {
+    HomeViewModel home = home(new FakeChooser(null));
+    List<Toast> seen = new ArrayList<>();
+    seen.add(toast(home));
+
+    home.warnModelConfig("config.properties: Unknown key model.provder");
+    seen.add(toast(home));
+    shell.press("Ctrl+L", false);
+    seen.add(toast(home));
+    home.dismissModelConfigWarning();
+    seen.add(toast(home));
+
+    assertThat(seen)
+        .extracting(Toast::shown, Toast::title, Toast::problem)
+        .containsExactly(
+            tuple(false, "The Model is not configured properly", ""),
+            tuple(
+                true,
+                "The Model is not configured properly",
+                "config.properties: Unknown key model.provder"),
+            tuple(
+                true,
+                "Model nie jest poprawnie skonfigurowany",
+                "config.properties: Unknown key model.provder"),
+            tuple(false, "Model nie jest poprawnie skonfigurowany", ""));
+  }
+
+  private record Toast(boolean shown, String title, String problem) {}
+
+  private static Toast toast(HomeViewModel home) {
+    return new Toast(
+        home.modelConfigWarningShown().get(),
+        home.modelConfigWarningTitle().get(),
+        home.modelConfigProblem().get());
+  }
+
+  @Test
   void cancellingTheChooserStaysOnHome() {
     FakeChooser chooser = new FakeChooser(null);
     home(chooser);

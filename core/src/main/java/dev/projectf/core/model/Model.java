@@ -30,6 +30,14 @@ public interface Model {
     return new MockModel(delay);
   }
 
+  /// The Model the configuration names: the mock Model for `mock`, no Model for `none`.
+  static Model of(ModelConfig config) {
+    return switch (config.provider()) {
+      case NONE -> none();
+      case MOCK -> mock();
+    };
+  }
+
   /// Whether a Model is connected; when not, every call fails.
   boolean connected();
 
