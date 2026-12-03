@@ -5,10 +5,19 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 public record Shortcut(
-    List<String> keys, String labelKey, Consumer<String> action, BooleanSupplier active) {
+    List<String> keys,
+    String labelKey,
+    Consumer<String> action,
+    BooleanSupplier active,
+    boolean whileTyping) {
 
   public Shortcut {
     keys = List.copyOf(keys);
+  }
+
+  public Shortcut(
+      List<String> keys, String labelKey, Consumer<String> action, BooleanSupplier active) {
+    this(keys, labelKey, action, active, false);
   }
 
   public Shortcut(List<String> keys, String labelKey, Consumer<String> action) {

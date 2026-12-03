@@ -40,10 +40,11 @@ import org.kordamp.ikonli.material2.Material2OutlinedMZ;
 
 public final class RoundView {
 
-  private static final double COLUMN_MAX_WIDTH = 1000;
+  private static final double COLUMN_MAX_WIDTH = 1250;
   private static final double QUESTION_SIZE = 24;
   private static final double BUBBLE_MAX_WIDTH = 560;
   private static final double BUBBLE_TEXT_SCALE = 15.0 / 17;
+  private static final double CHAT_HEIGHT_SHARE = 0.35;
 
   private final StackPane root = new StackPane();
 
@@ -116,7 +117,7 @@ public final class RoundView {
     return flow;
   }
 
-  private static Node answer(RoundViewModel viewModel, TextSelection selection, Node round) {
+  private static Node answer(RoundViewModel viewModel, TextSelection selection, Region round) {
     ObservableStringValue markdown = viewModel.answer();
     ObservableDoubleValue scale = viewModel.zoomScale();
     ObservableBooleanValue hintShown = viewModel.hintShown();
@@ -206,6 +207,11 @@ public final class RoundView {
           button, Bindings.createBooleanBinding(() -> selected.get() == tab, selected));
       bar.getChildren().add(button);
     }
+    Region spacer = new Region();
+    HBox.setHgrow(spacer, Priority.ALWAYS);
+    KeyBadge key = new KeyBadge(ai.nextTabKey());
+    bar.getChildren().addAll(spacer, key);
+    bar.setAlignment(Pos.CENTER_LEFT);
     visible(bar, Bindings.createBooleanBinding(() -> !tabs.get().isEmpty(), tabs));
     return bar;
   }
@@ -235,7 +241,7 @@ public final class RoundView {
   }
 
   private static Node chat(
-      AiPanelViewModel ai, ObservableDoubleValue scale, TextSelection selection, Node round) {
+      AiPanelViewModel ai, ObservableDoubleValue scale, TextSelection selection, Region round) {
     Label hint = label(ai.chatHint(), "muted");
     hint.setWrapText(true);
     ObservableObjectValue<List<FollowUpRow>> followUps = ai.followUps();
@@ -256,12 +262,19 @@ public final class RoundView {
                 },
                 followUps,
                 scale));
+    ScrollPane history = new ScrollPane(messages);
+    history.setId("round-chat-history");
+    history.setFitToWidth(true);
+    history.getStyleClass().add("round-scroll");
+    history.maxHeightProperty().bind(round.heightProperty().multiply(CHAT_HEIGHT_SHARE));
+    ScrollToEnd.follow(history, followUps);
     TextField field = new TextField();
     field.setId("round-chat-field");
     field.getStyleClass().add("ai-field");
     field.promptTextProperty().bind(ai.chatPrompt());
     field.textProperty().bindBidirectional(ai.draft());
     field.setOnAction(event -> ai.send());
+    field.setOnKeyPressed(event -> ai.typedInChat());
     HBox.setHgrow(field, Priority.ALWAYS);
     FontIcon sendIcon = new FontIcon(Material2OutlinedMZ.SEND);
     sendIcon.getStyleClass().addAll("icon-18", "icon-on-accent");
@@ -277,7 +290,7 @@ public final class RoundView {
     Tooltip.install(send, tooltip(ai.sendText()));
     HBox fieldRow = new HBox(8, field, send);
     fieldRow.setAlignment(Pos.CENTER);
-    VBox chat = new VBox(10, label(ai.chatTitle(), "mnemonic-caption"), hint, messages, fieldRow);
+    VBox chat = new VBox(10, label(ai.chatTitle(), "mnemonic-caption"), hint, history, fieldRow);
     chat.getStyleClass().add("chat-card");
     chat.setId("round-chat");
     visible(chat, ai.chatShown());

@@ -303,11 +303,12 @@ public final class ShellViewModel {
       }
       return true;
     }
-    if (typingInTextField && plain(keys)) {
-      return false;
-    }
+    boolean typed = typingInTextField && plain(keys);
     Optional<Shortcut> match =
-        activeShortcuts().filter(shortcut -> shortcut.matches(keys)).findFirst();
+        activeShortcuts()
+            .filter(shortcut -> !typed || shortcut.whileTyping())
+            .filter(shortcut -> shortcut.matches(keys))
+            .findFirst();
     match.ifPresent(shortcut -> shortcut.action().accept(keys));
     return match.isPresent();
   }

@@ -81,10 +81,10 @@ final class RememberedStateTest {
     AiPanelViewModel restarted = ai(shell());
 
     assertThat(List.of(before, restarted.translationIntoPolish().get()))
-        .containsExactly(true, false);
+        .containsExactly(false, true);
     assertThat(store.saved)
         .extracting(StoredState::translationTarget)
-        .containsExactly(Language.ENGLISH);
+        .containsExactly(Language.POLISH);
   }
 
   @Test

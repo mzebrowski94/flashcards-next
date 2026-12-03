@@ -56,10 +56,10 @@ import org.jspecify.annotations.Nullable;
 
 public final class App extends Application {
 
-  private static final double WIDTH = 1200;
-  private static final double HEIGHT = 760;
-  private static final double MIN_WIDTH = 960;
-  private static final double MIN_HEIGHT = 640;
+  private static final double WIDTH = 1440;
+  private static final double HEIGHT = 900;
+  private static final double MIN_WIDTH = 1040;
+  private static final double MIN_HEIGHT = 720;
   private static final double MAX_SCREEN_SHARE = 0.85;
   private static final PseudoClass DARK = PseudoClass.getPseudoClass("dark");
 

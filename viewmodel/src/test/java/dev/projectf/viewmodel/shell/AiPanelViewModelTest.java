@@ -282,7 +282,7 @@ final class AiPanelViewModelTest {
   }
 
   @Test
-  void theTranslationTargetIsTheLanguageTheUiIsNotIn() {
+  void theTranslationTargetIsEnglishWhicheverLanguageTheUiIsIn() {
     start(true, MEMORY);
     press("Space");
     boolean englishUi = ai.translationIntoPolish().get();
@@ -292,7 +292,7 @@ final class AiPanelViewModelTest {
     press("2");
     answerRequests();
 
-    assertThat(List.of(englishUi, polishUi)).containsExactly(true, false);
+    assertThat(List.of(englishUi, polishUi)).containsExactly(false, false);
     assertThat(demoModel.translations).extracting(Locale::getLanguage).containsExactly("en");
   }
 
@@ -309,9 +309,9 @@ final class AiPanelViewModelTest {
     press("2");
     answerRequests();
 
-    assertThat(List.of(switched, afterUiChange)).containsExactly(false, false);
+    assertThat(List.of(switched, afterUiChange)).containsExactly(true, true);
     assertThat(asked).isZero();
-    assertThat(demoModel.translations).extracting(Locale::getLanguage).containsExactly("en");
+    assertThat(demoModel.translations).extracting(Locale::getLanguage).containsExactly("pl");
   }
 
   @Test
@@ -335,7 +335,7 @@ final class AiPanelViewModelTest {
             tuple(
                 List.of(AnswerTab.ANSWER, AnswerTab.CONDENSED, AnswerTab.TRANSLATION),
                 AnswerTab.TRANSLATION,
-                "What is the heap? in pl"));
+                "What is the heap? in en"));
     assertThat(ai.landings(AiAction.TRANSLATE).get()).isEqualTo(1);
   }
 
@@ -346,25 +346,21 @@ final class AiPanelViewModelTest {
     press("2");
     answerRequests();
     press("Shift+2");
-    Tabs english = tabs();
-    String englishStatus = ai.actionStatus(AiAction.TRANSLATE).get();
+    Tabs polish = tabs();
+    String polishStatus = ai.actionStatus(AiAction.TRANSLATE).get();
     press("2");
     answerRequests();
-    Tabs englishLanded = tabs();
+    Tabs polishLanded = tabs();
     press("Shift+2");
-    Tabs polishAgain = tabs();
+    Tabs englishAgain = tabs();
     ai.select(AnswerTab.ANSWER);
 
     press("2");
 
-    assertThat(List.of(english, englishLanded, polishAgain, tabs()))
+    assertThat(List.of(polish, polishLanded, englishAgain, tabs()))
         .extracting(Tabs::tabs, Tabs::selected, Tabs::reply)
         .containsExactly(
             tuple(List.of(), AnswerTab.ANSWER, ""),
-            tuple(
-                List.of(AnswerTab.ANSWER, AnswerTab.TRANSLATION),
-                AnswerTab.TRANSLATION,
-                "What is the heap? in en"),
             tuple(
                 List.of(AnswerTab.ANSWER, AnswerTab.TRANSLATION),
                 AnswerTab.TRANSLATION,
@@ -372,9 +368,39 @@ final class AiPanelViewModelTest {
             tuple(
                 List.of(AnswerTab.ANSWER, AnswerTab.TRANSLATION),
                 AnswerTab.TRANSLATION,
-                "What is the heap? in pl"));
-    assertThat(englishStatus).isEmpty();
-    assertThat(demoModel.translations).extracting(Locale::getLanguage).containsExactly("pl", "en");
+                "What is the heap? in en"),
+            tuple(
+                List.of(AnswerTab.ANSWER, AnswerTab.TRANSLATION),
+                AnswerTab.TRANSLATION,
+                "What is the heap? in en"));
+    assertThat(polishStatus).isEmpty();
+    assertThat(demoModel.translations).extracting(Locale::getLanguage).containsExactly("en", "pl");
+  }
+
+  @Test
+  void tMovesToTheNextTabOfTheShownCardAndRoundAgainButTypesWhileTyping() {
+    start(true, MEMORY);
+    press("Space");
+    press("T");
+    Tabs alone = tabs();
+    press("4");
+    answerRequests();
+    press("2");
+    answerRequests();
+    List<Tabs> visited = new ArrayList<>();
+    for (int press = 0; press < 3; press++) {
+      press("T");
+      visited.add(tabs());
+    }
+
+    boolean handledWhileTyping = shell.press("T", true);
+
+    assertThat(alone.selected()).isEqualTo(AnswerTab.ANSWER);
+    assertThat(visited)
+        .extracting(Tabs::selected)
+        .containsExactly(AnswerTab.ANSWER, AnswerTab.CONDENSED, AnswerTab.TRANSLATION);
+    assertThat(List.of(handledWhileTyping, requests.isEmpty())).containsExactly(false, true);
+    assertThat(tabs().selected()).isEqualTo(AnswerTab.TRANSLATION);
   }
 
   @Test
@@ -512,6 +538,30 @@ final class AiPanelViewModelTest {
   }
 
   @Test
+  void eachCardKeepsItsOwnUnsentFollowUp() {
+    start(true, MEMORY, LISTS);
+    press("Space");
+    press("1");
+    ai.draft().set("Why the heap?");
+    typing("Esc");
+    press("Space");
+    press("Space");
+    Chat otherCard = chat();
+    press("1");
+    ai.draft().set("Why a list?");
+    typing("Esc");
+    press("Left");
+    Chat back = chat();
+
+    press("Space");
+
+    assertThat(List.of(otherCard, back, chat()))
+        .extracting(Chat::draft)
+        .containsExactly("", "Why the heap?", "Why a list?");
+    assertThat(requests).isEmpty();
+  }
+
+  @Test
   void aFailedFollowUpShowsItsErrorUntilARetryGetsTheReply() {
     start(true, MEMORY);
     press("Space");
@@ -546,6 +596,7 @@ final class AiPanelViewModelTest {
     start(true, MEMORY, LISTS);
     press("Space");
     press("1");
+    ai.draft().set("Why");
 
     List<Boolean> handled =
         List.of(
@@ -566,6 +617,41 @@ final class AiPanelViewModelTest {
   }
 
   @Test
+  void inAnEmptyChatFieldSpaceAndArrowsMoveThroughTheRoundAndLeaveTheField() {
+    start(true, MEMORY, LISTS);
+    press("Space");
+    press("1");
+    boolean right = shell.press("Right", true);
+    Chat afterRight = chat();
+    String secondCard = round.position().get();
+    press("Space");
+    press("1");
+    boolean left = shell.press("Left", true);
+    String firstCard = round.position().get();
+    press("1");
+
+    boolean space = shell.press("Space", true);
+
+    assertThat(List.of(right, left, space)).containsExactly(true, true, true);
+    assertThat(List.of(secondCard, firstCard, round.position().get()))
+        .containsExactly("Card 2 of 2", "Card 1 of 2", "Card 2 of 2");
+    assertThat(List.of(afterRight.focused(), chat().focused())).containsExactly(false, false);
+    assertThat(requests).isEmpty();
+  }
+
+  @Test
+  void typingInTheChatGlidesBackToIt() {
+    start(true, MEMORY);
+    press("Space");
+    press("1");
+    int opened = ai.landings(AiAction.ASK).get();
+
+    ai.typedInChat();
+
+    assertThat(List.of(opened, ai.landings(AiAction.ASK).get())).containsExactly(1, 2);
+  }
+
+  @Test
   void theOverlayListsTheAiKeys() {
     start(true, MEMORY);
     shell.openOverlay();
@@ -579,6 +665,7 @@ final class AiPanelViewModelTest {
             tuple(List.of("3"), "Mnemonic"),
             tuple(List.of("4"), "Condense"),
             tuple(List.of("Shift+2"), "Switch the language of the Translation"),
+            tuple(List.of("T"), "Next tab"),
             tuple(List.of("Enter"), "Send the Follow-up"));
   }
 

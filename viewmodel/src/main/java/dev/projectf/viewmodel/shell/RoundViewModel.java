@@ -280,7 +280,8 @@ public final class RoundViewModel {
                     List.of(NEXT_KEY, "Enter", "Right"),
                     "round.advance",
                     pressed -> next(),
-                    () -> !ai.typing()),
+                    () -> !ai.typing(),
+                    true),
                 new Shortcut(
                     List.of(PREVIOUS_KEY),
                     "round.previous",
@@ -296,7 +297,7 @@ public final class RoundViewModel {
   }
 
   private void escape() {
-    if (ai.typing()) {
+    if (ai.inChat()) {
       ai.focusChat(false);
     } else {
       askToEnd();

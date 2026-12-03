@@ -37,6 +37,8 @@ public final class AiPanelViewModel {
   private static final String TOGGLE_KEY = "0";
   private static final String SWITCH_TARGET_KEY = "Shift+" + AiAction.TRANSLATE.key();
   private static final String SEND_KEY = "Enter";
+  private static final String NEXT_TAB_KEY = "T";
+  private static final Language DEFAULT_TARGET = Language.ENGLISH;
 
   private final ShellViewModel shell;
   private final Model sessionModel;
@@ -68,6 +70,11 @@ public final class AiPanelViewModel {
     this.background = background;
     model = new ReadOnlyObjectWrapper<>(sessionModel);
     chosenTarget = new SimpleObjectProperty<>(shell.stored().getValue().translationTarget());
+    card.addListener((observable, left, shownNow) -> {
+      resultsOf(left).draft = draft.get();
+      draft.set(resultsOf(shownNow).draft);
+      chatFocused.set(false);
+    });
   }
 
   void follow(ObservableObjectValue<Card> shown, ObservableBooleanValue wholeAnswerShown) {
@@ -91,6 +98,7 @@ public final class AiPanelViewModel {
                         List.of(SWITCH_TARGET_KEY),
                         "ai.translate.switch",
                         this::switchTranslationTarget),
+                    new Shortcut(List.of(NEXT_TAB_KEY), "ai.tab.next", this::nextTab),
                     new Shortcut(
                         List.of(SEND_KEY), "ai.chat.send", pressed -> send(), this::typing))))
         .toList();
@@ -126,6 +134,13 @@ public final class AiPanelViewModel {
     if (shownTabs().contains(tab)) {
       shown().tab = tab;
       changed();
+    }
+  }
+
+  public void nextTab() {
+    List<AnswerTab> tabs = shownTabs();
+    if (!tabs.isEmpty()) {
+      select(tabs.get((tabs.indexOf(selected()) + 1) % tabs.size()));
     }
   }
 
@@ -224,8 +239,7 @@ public final class AiPanelViewModel {
   }
 
   public ObservableBooleanValue translationIntoPolish() {
-    return Bindings.createBooleanBinding(
-        () -> target() == Language.POLISH, chosenTarget, shell.languageProperty());
+    return Bindings.createBooleanBinding(() -> target() == Language.POLISH, chosenTarget);
   }
 
   public ObservableStringValue switchTargetText() {
@@ -359,7 +373,19 @@ public final class AiPanelViewModel {
     return TOGGLE_KEY;
   }
 
+  public String nextTabKey() {
+    return NEXT_TAB_KEY;
+  }
+
+  public void typedInChat() {
+    glide(AiAction.ASK);
+  }
+
   boolean typing() {
+    return chatFocused.get() && !draft.get().isBlank();
+  }
+
+  boolean inChat() {
     return chatFocused.get();
   }
 
@@ -402,7 +428,7 @@ public final class AiPanelViewModel {
 
   private Language target() {
     Language chosen = chosenTarget.get();
-    return chosen == null ? shell.languageProperty().get().other() : chosen;
+    return chosen == null ? DEFAULT_TARGET : chosen;
   }
 
   private AnswerTab selected() {
@@ -508,7 +534,11 @@ public final class AiPanelViewModel {
   }
 
   private CardResults shown() {
-    return results.computeIfAbsent(card.get(), any -> new CardResults());
+    return resultsOf(card.get());
+  }
+
+  private CardResults resultsOf(Card shownCard) {
+    return results.computeIfAbsent(shownCard, any -> new CardResults());
   }
 
   private void changed() {
@@ -560,6 +590,7 @@ public final class AiPanelViewModel {
     private final Set<AiAction> pending = EnumSet.noneOf(AiAction.class);
     private final List<Exchange> followUps = new ArrayList<>();
     private boolean chatOpen;
+    private String draft = "";
     private @Nullable Failure failure;
     private AnswerTab tab = AnswerTab.ANSWER;
   }
