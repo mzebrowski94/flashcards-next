@@ -345,15 +345,14 @@ public final class AiPanelViewModel {
   }
 
   public ObservableBooleanValue evaluationShown() {
-    return Bindings.createBooleanBinding(
-        () -> wholeAnswer.get() && shown().evaluation != null, dependencies());
+    return Bindings.createBooleanBinding(() -> shown().evaluation != null, dependencies());
   }
 
   public ObservableObjectValue<EvaluationRow> evaluation() {
     return Bindings.createObjectBinding(
         () -> {
           VoiceEvaluation evaluation = shown().evaluation;
-          return evaluation == null || !wholeAnswer.get() ? EvaluationRow.NONE : row(evaluation);
+          return evaluation == null ? EvaluationRow.NONE : row(evaluation);
         },
         dependencies());
   }
@@ -620,7 +619,7 @@ public final class AiPanelViewModel {
         evaluation -> {
           asking.evaluation = evaluation;
           changed();
-          if (asked.equals(card.get()) && wholeAnswer.get()) {
+          if (asked.equals(card.get())) {
             glide(AiAction.VOICE_ANSWER);
           }
         },

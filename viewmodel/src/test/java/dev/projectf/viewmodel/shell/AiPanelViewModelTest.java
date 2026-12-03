@@ -26,7 +26,9 @@ final class AiPanelViewModelTest {
   private static final Card LISTS =
       new Card("What is a list?", "An ordered collection", "Collections", List.of("Java"));
 
-  private static final EvaluationRow NO_EVALUATION = new EvaluationRow("", "", "", "", "");
+  private static final EvaluationRow FIRST_EVALUATION =
+      new EvaluationRow(
+          "Correct", "success", "100 %", "Feedback 1 on What is the heap?", "Heard 1");
 
   private final ShellViewModel shell =
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, () -> {});
@@ -698,8 +700,8 @@ final class AiPanelViewModelTest {
         .containsExactly(
             tuple(true, "Recording… 0:00", false),
             tuple(false, "Working…", false),
-            tuple(true, "Recording… 0:00", false),
-            tuple(false, "Working…", false),
+            tuple(true, "Recording… 0:00", true),
+            tuple(false, "Working…", true),
             tuple(true, "Recording… 0:00", true),
             tuple(false, "Working…", true));
     assertThat(demoModel.recordings).extracting(Recorded::card).containsOnly(MEMORY).hasSize(3);
@@ -745,7 +747,7 @@ final class AiPanelViewModelTest {
   }
 
   @Test
-  void theEvaluationWaitsForTheWholeAnswerAndALandingOnTheShownAnswerIsGlidedTo() {
+  void theEvaluationShowsBeforeTheRevealAndEveryLandingOnTheShownCardIsGlidedTo() {
     startWithHints(MEMORY);
     press("5");
     press("5");
@@ -764,12 +766,9 @@ final class AiPanelViewModelTest {
     assertThat(List.of(question, hint, answer, voice()))
         .extracting(Voice::shown, Voice::row)
         .containsExactly(
-            tuple(false, NO_EVALUATION),
-            tuple(false, NO_EVALUATION),
-            tuple(
-                true,
-                new EvaluationRow(
-                    "Correct", "success", "100 %", "Feedback 1 on What is the heap?", "Heard 1")),
+            tuple(true, FIRST_EVALUATION),
+            tuple(true, FIRST_EVALUATION),
+            tuple(true, FIRST_EVALUATION),
             tuple(
                 true,
                 new EvaluationRow(
@@ -779,7 +778,7 @@ final class AiPanelViewModelTest {
                     "Feedback 2 on What is the heap?",
                     "Heard 2")));
     assertThat(List.of(landingsBeforeTheReveal, ai.landings(AiAction.VOICE_ANSWER).get()))
-        .containsExactly(0, 1);
+        .containsExactly(1, 2);
   }
 
   @Test

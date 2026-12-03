@@ -87,5 +87,5 @@ _Avoid_: voice mode, dictation.
 
 **Recording**: one Voice answer as captured between the two presses of `5`; for now it holds only its length.
 
-**Evaluation**: the Model's verdict (Correct, Partly correct or Incorrect), score in %, feedback and transcript for one Voice answer, shown under the answer only once the whole answer shows; a new Recording's Evaluation replaces the old one.
+**Evaluation**: the Model's verdict (Correct, Partly correct or Incorrect), score in %, feedback and transcript for one Voice answer, shown under the answer card as soon as it lands, before the reveal too; a new Recording's Evaluation replaces the old one.
 _Avoid_: grade, assessment.
