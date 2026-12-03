@@ -40,8 +40,8 @@ On `main`, the Round has an AI panel with four AI actions (Ask, Translate, Mnemo
 
 ## Not yet specified
 
-- Follow-ups after the human's hand test of the AFK run (wording, spacing, how the panel fits the minimum window height of 640 with a long answer and a chat).
-- Whether the chat and the AI panel need their own scroll or size limits once real replies are longer than the mock's.
+- Follow-ups after the human's hand test of tickets 06-08 and their follow-up commit (wording, spacing, the `T` badge on the tab bar, the chat field's focus, how the panel fits the minimum window of 1040 × 720 with a long answer and a chat), and whether the flag chip on the Translate button should stay usable while the button is disabled.
+- Whether a long Condensed answer or Translation in the answer card, or the AI panel itself, needs a size limit once real replies are longer than the mock's. The chat's message list already scrolls on its own, capped at 35 % of the Round's height.
 
 ## Out of scope
 
