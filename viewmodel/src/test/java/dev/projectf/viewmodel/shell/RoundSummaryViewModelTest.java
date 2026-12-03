@@ -37,7 +37,13 @@ final class RoundSummaryViewModelTest {
           shell,
           () -> now,
           summary,
-          new AiPanelViewModel(shell, Model.none(), Model.none(), Runnable::run, Runnable::run));
+          new AiPanelViewModel(
+              shell,
+              Model.none(),
+              Model.none(),
+              Runnable::run,
+              Runnable::run,
+              () -> Instant.EPOCH));
 
   @Test
   void theSummaryShowsTheModeTheCardsAndTheTime() {

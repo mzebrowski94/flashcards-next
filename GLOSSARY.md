@@ -67,7 +67,7 @@ _Avoid_: conversation, thread.
 **AI panel**: the panel of the Round between the answer and the navigation buttons that holds the AI actions; `0` collapses or expands it.
 _Avoid_: AI bar, assistant panel, toolbar.
 
-**AI action**: one button of the AI panel that asks the Model about the shown Card: Ask, Translate, Mnemonic or Condense.
+**AI action**: one button of the AI panel that asks the Model about the shown Card: Ask, Translate, Mnemonic, Condense or Voice answer.
 _Avoid_: AI feature, command, tool.
 
 **AI results**: everything AI actions produced for one Card, kept in memory for the app run, with its pending requests and its last error.
@@ -81,3 +81,11 @@ _Avoid_: summary (that is the Round summary), short answer, abstract.
 
 **Translation**: a Card's answer in the other language, Polish or English, written by the Model and shown in the answer card under its own tab, "Translation". Its target language defaults to English, whatever the UI language; the user switches it, and the choice is remembered between runs.
 _Avoid_: translated answer, localisation (that is the UI language).
+
+**Voice answer**: the user's spoken answer to a Card's question, recorded with `5` (one press starts, the next stops) and sent to the Model with the Card; it can be recorded before or after the answer shows. Simulated for now: no microphone, only the length is real.
+_Avoid_: voice mode, dictation.
+
+**Recording**: one Voice answer as captured between the two presses of `5`; for now it holds only its length.
+
+**Evaluation**: the Model's verdict (Correct, Partly correct or Incorrect), score in %, feedback and transcript for one Voice answer, shown under the answer only once the whole answer shows; a new Recording's Evaluation replaces the old one.
+_Avoid_: grade, assessment.

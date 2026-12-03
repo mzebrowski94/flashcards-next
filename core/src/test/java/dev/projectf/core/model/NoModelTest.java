@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.projectf.core.library.Card;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,9 @@ final class NoModelTest {
         .isInstanceOf(ModelException.class)
         .hasMessage("No Model is connected.");
     assertThatThrownBy(() -> model.followUp(card, List.of(), "Why?"))
+        .isInstanceOf(ModelException.class)
+        .hasMessage("No Model is connected.");
+    assertThatThrownBy(() -> model.evaluateVoiceAnswer(card, new Recording(Duration.ofSeconds(2))))
         .isInstanceOf(ModelException.class)
         .hasMessage("No Model is connected.");
   }

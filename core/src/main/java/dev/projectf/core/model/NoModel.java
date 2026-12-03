@@ -32,4 +32,9 @@ final class NoModel implements Model {
   public String followUp(Card card, List<FollowUp> earlier, String question) throws ModelException {
     throw new ModelException(NOT_CONNECTED);
   }
+
+  @Override
+  public VoiceEvaluation evaluateVoiceAnswer(Card card, Recording recording) throws ModelException {
+    throw new ModelException(NOT_CONNECTED);
+  }
 }

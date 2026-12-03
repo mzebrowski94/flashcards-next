@@ -108,6 +108,33 @@ final class MockModelTest {
   }
 
   @Test
+  void evaluatesEveryDemoCardsVoiceAnswerWithItsOwnCannedEvaluationAcrossAllThreeVerdicts()
+      throws ModelException {
+    Recording recording = new Recording(Duration.ofSeconds(7));
+
+    assertThat(demoCards)
+        .extracting(card -> model.evaluateVoiceAnswer(card, recording))
+        .doesNotHaveDuplicates()
+        .noneMatch(evaluation -> evaluation.feedback().contains(MOCK))
+        .extracting(VoiceEvaluation::verdict)
+        .containsOnly(Verdict.values());
+    assertThat(model.evaluateVoiceAnswer(firstJavaCard, recording))
+        .extracting(VoiceEvaluation::verdict, VoiceEvaluation::score)
+        .containsExactly(Verdict.CORRECT, 90);
+  }
+
+  @Test
+  void evaluatesAnyOtherCardsVoiceAnswerAsPartlyCorrectAtHalfWithATemplate() throws ModelException {
+    VoiceEvaluation evaluation =
+        model.evaluateVoiceAnswer(otherCard, new Recording(Duration.ofSeconds(3)));
+
+    assertThat(evaluation)
+        .extracting(VoiceEvaluation::verdict, VoiceEvaluation::score)
+        .containsExactly(Verdict.PARTLY_CORRECT, 50);
+    assertThat(evaluation.feedback()).contains("**Voice answer** " + MOCK, "> What is a monad?");
+  }
+
+  @Test
   void repliesOnlyAfterItsDelay() throws ModelException {
     long start = System.nanoTime();
 

@@ -7,8 +7,12 @@ import dev.projectf.core.library.Card;
 import dev.projectf.core.model.FollowUp;
 import dev.projectf.core.model.Model;
 import dev.projectf.core.model.ModelException;
+import dev.projectf.core.model.Recording;
+import dev.projectf.core.model.Verdict;
+import dev.projectf.core.model.VoiceEvaluation;
 import dev.projectf.core.round.Mode;
 import dev.projectf.core.round.Round;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +26,8 @@ final class AiPanelViewModelTest {
   private static final Card LISTS =
       new Card("What is a list?", "An ordered collection", "Collections", List.of("Java"));
 
+  private static final EvaluationRow NO_EVALUATION = new EvaluationRow("", "", "", "", "");
+
   private final ShellViewModel shell =
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, () -> {});
   private final RoundSummaryViewModel summary =
@@ -29,8 +35,9 @@ final class AiPanelViewModelTest {
   private final List<Runnable> requests = new ArrayList<>();
   private final StubModel sessionModel = new StubModel(false);
   private final StubModel demoModel = new StubModel(true);
+  private Instant now = Instant.EPOCH;
   private final AiPanelViewModel ai =
-      new AiPanelViewModel(shell, sessionModel, demoModel, Runnable::run, requests::add);
+      new AiPanelViewModel(shell, sessionModel, demoModel, Runnable::run, requests::add, () -> now);
   private final RoundViewModel round = new RoundViewModel(shell, () -> Instant.EPOCH, summary, ai);
 
   @Test
@@ -669,6 +676,220 @@ final class AiPanelViewModelTest {
             tuple(List.of("Enter"), "Send the Follow-up"));
   }
 
+  @Test
+  void fiveStartsAndStopsARecordingBeforeTheRevealInTheHintStepAndAfterItWithoutRevealing() {
+    startWithHints(MEMORY);
+    List<Voice> seen = new ArrayList<>();
+    for (int step = 0; step < 3; step++) {
+      press("5");
+      seen.add(voice());
+      press("5");
+      seen.add(voice());
+      answerRequests();
+      press("Space");
+    }
+
+    assertThat(seen)
+        .extracting(Voice::recording, Voice::status, Voice::shown)
+        .containsExactly(
+            tuple(true, "Recording… 0:00", false),
+            tuple(false, "Working…", false),
+            tuple(true, "Recording… 0:00", false),
+            tuple(false, "Working…", false),
+            tuple(true, "Recording… 0:00", true),
+            tuple(false, "Working…", true));
+    assertThat(demoModel.recordings).extracting(Recorded::card).containsOnly(MEMORY).hasSize(3);
+  }
+
+  @Test
+  void theStatusLineTicksWhileRecordingAndTheModelGetsTheRecordingWithItsLength() {
+    start(true, MEMORY);
+    press("5");
+    now = now.plusSeconds(7);
+    ai.tick();
+    String seven = voice().status();
+    now = now.plusSeconds(65);
+    ai.tick();
+    String seventyTwo = voice().status();
+
+    press("5");
+    answerRequests();
+
+    assertThat(List.of(seven, seventyTwo)).containsExactly("Recording… 0:07", "Recording… 1:12");
+    assertThat(demoModel.recordings)
+        .extracting(Recorded::card, Recorded::length)
+        .containsExactly(tuple(MEMORY, Duration.ofSeconds(72)));
+  }
+
+  @Test
+  void theButtonRecordsThenThePanelLoadsThenTheButtonShowsTheScore() {
+    start(true, MEMORY);
+    press("Space");
+    press("5");
+    Voice recording = voice();
+    press("5");
+    Voice evaluating = voice();
+
+    answerRequests();
+
+    assertThat(List.of(recording, evaluating, voice()))
+        .extracting(Voice::recording, Voice::loading, Voice::panelStatus, Voice::status)
+        .containsExactly(
+            tuple(true, false, "", "Recording… 0:00"),
+            tuple(false, true, "Working…", "Working…"),
+            tuple(false, false, "", "100 %"));
+  }
+
+  @Test
+  void theEvaluationWaitsForTheWholeAnswerAndALandingOnTheShownAnswerIsGlidedTo() {
+    startWithHints(MEMORY);
+    press("5");
+    press("5");
+    answerRequests();
+    Voice question = voice();
+    press("Space");
+    Voice hint = voice();
+    press("Space");
+    Voice answer = voice();
+    int landingsBeforeTheReveal = ai.landings(AiAction.VOICE_ANSWER).get();
+
+    press("5");
+    press("5");
+    answerRequests();
+
+    assertThat(List.of(question, hint, answer, voice()))
+        .extracting(Voice::shown, Voice::row)
+        .containsExactly(
+            tuple(false, NO_EVALUATION),
+            tuple(false, NO_EVALUATION),
+            tuple(
+                true,
+                new EvaluationRow(
+                    "Correct", "success", "100 %", "Feedback 1 on What is the heap?", "Heard 1")),
+            tuple(
+                true,
+                new EvaluationRow(
+                    "Partly correct",
+                    "warning",
+                    "60 %",
+                    "Feedback 2 on What is the heap?",
+                    "Heard 2")));
+    assertThat(List.of(landingsBeforeTheReveal, ai.landings(AiAction.VOICE_ANSWER).get()))
+        .containsExactly(0, 1);
+  }
+
+  @Test
+  void leavingTheCardWhileRecordingSendsTheRecordingForThatCard() {
+    start(true, MEMORY, LISTS);
+    press("5");
+    now = now.plusSeconds(4);
+    press("Space");
+    press("Space");
+    Voice otherCard = voice();
+
+    answerRequests();
+    press("Left");
+
+    assertThat(demoModel.recordings)
+        .extracting(Recorded::card, Recorded::length)
+        .containsExactly(tuple(MEMORY, Duration.ofSeconds(4)));
+    assertThat(List.of(otherCard, voice()))
+        .extracting(Voice::recording, Voice::shown, Voice::status)
+        .containsExactly(tuple(false, false, ""), tuple(false, true, "100 %"));
+  }
+
+  @Test
+  void theEvaluationIsKeptPerCardAcrossLeftAndAgainAndANewRecordingReplacesIt() {
+    start(true, MEMORY, LISTS);
+    press("Space");
+    press("5");
+    press("5");
+    answerRequests();
+    press("Space");
+    press("Space");
+    Voice otherCard = voice();
+    press("Left");
+    Voice back = voice();
+    press("Space");
+    press("Space");
+    press("Space");
+    summary.again();
+    press("Space");
+    Voice again = voice();
+
+    press("5");
+    press("5");
+    answerRequests();
+
+    assertThat(List.of(otherCard, back, again, voice()))
+        .extracting(Voice::shown, voice -> voice.row().verdict())
+        .containsExactly(
+            tuple(false, ""),
+            tuple(true, "Correct"),
+            tuple(true, "Correct"),
+            tuple(true, "Partly correct"));
+  }
+
+  @Test
+  void fiveCannotStartARecordingWhileTheCardsEvaluationIsPending() {
+    start(true, MEMORY);
+    press("Space");
+    press("5");
+    press("5");
+
+    press("5");
+
+    assertThat(List.of(voice().recording(), voice().disabled(), requests.size()))
+        .containsExactly(false, true, 1);
+  }
+
+  @Test
+  void withNoModelVoiceAnswerIsDisabledAndFiveRecordsNothing() {
+    start(false, MEMORY);
+    press("Space");
+
+    press("5");
+
+    assertThat(List.of(voice().disabled(), voice().recording(), requests.isEmpty()))
+        .containsExactly(true, false, true);
+  }
+
+  @Test
+  void fiveTypesInTheChatFieldAndDoesNotRecord() {
+    start(true, MEMORY);
+    press("Space");
+    press("1");
+
+    typing("5");
+
+    assertThat(voice().recording()).isFalse();
+  }
+
+  @Test
+  void aFailedEvaluationShowsItsErrorAndTheRetryResendsTheSameRecording() {
+    demoModel.failing = true;
+    start(true, MEMORY);
+    press("Space");
+    press("5");
+    now = now.plusSeconds(3);
+    press("5");
+    answerRequests();
+    Panel failed = panel();
+
+    demoModel.failing = false;
+    ai.retry();
+    answerRequests();
+
+    assertThat(List.of(failed, panel()))
+        .extracting(Panel::error, Panel::loading)
+        .containsExactly(
+            tuple("Voice answer failed: the Model did not answer.", false), tuple("", false));
+    assertThat(demoModel.recordings)
+        .extracting(Recorded::length)
+        .containsExactly(Duration.ofSeconds(3), Duration.ofSeconds(3));
+    assertThat(voice().row().verdict()).isEqualTo("Partly correct");
+  }
+
   private void start(boolean demo, Card... cards) {
     shell.open(Screen.SESSION_SETUP);
     round.start(() -> new Round(Mode.REVIEW, List.of(cards)), false, 4, demo);
@@ -723,6 +944,28 @@ final class AiPanelViewModelTest {
         ai.followUpFailedText().get());
   }
 
+  private Voice voice() {
+    return new Voice(
+        ai.recording().get(),
+        ai.loading().get(),
+        ai.status().get(),
+        ai.actionStatus(AiAction.VOICE_ANSWER).get(),
+        ai.disabled(AiAction.VOICE_ANSWER).get(),
+        ai.evaluationShown().get(),
+        ai.evaluation().get());
+  }
+
+  private record Voice(
+      boolean recording,
+      boolean loading,
+      String panelStatus,
+      String status,
+      boolean disabled,
+      boolean shown,
+      EvaluationRow row) {}
+
+  private record Recorded(Card card, Duration length) {}
+
   private record Chat(
       boolean shown,
       boolean focused,
@@ -760,6 +1003,10 @@ final class AiPanelViewModelTest {
     private int condenses;
     private final List<Locale> translations = new ArrayList<>();
     private final List<Asked> followUps = new ArrayList<>();
+    private static final List<Verdict> VERDICTS =
+        List.of(Verdict.CORRECT, Verdict.PARTLY_CORRECT, Verdict.INCORRECT);
+
+    private final List<Recorded> recordings = new ArrayList<>();
 
     private StubModel(boolean connected) {
       this.connected = connected;
@@ -799,6 +1046,21 @@ final class AiPanelViewModelTest {
         throw new ModelException("The Model is down.");
       }
       return "Reply to " + question;
+    }
+
+    @Override
+    public VoiceEvaluation evaluateVoiceAnswer(Card card, Recording recording)
+        throws ModelException {
+      recordings.add(new Recorded(card, recording.length()));
+      if (failing) {
+        throw new ModelException("The Model is down.");
+      }
+      int count = recordings.size();
+      return new VoiceEvaluation(
+          VERDICTS.get((count - 1) % VERDICTS.size()),
+          140 - 40 * count,
+          "Feedback " + count + " on " + card.question(),
+          "Heard " + count);
     }
   }
 }

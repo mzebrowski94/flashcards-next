@@ -216,7 +216,8 @@ final class RememberedStateTest {
   }
 
   private static AiPanelViewModel ai(ShellViewModel shell) {
-    return new AiPanelViewModel(shell, Model.none(), Model.none(), Runnable::run, Runnable::run);
+    return new AiPanelViewModel(
+        shell, Model.none(), Model.none(), Runnable::run, Runnable::run, () -> Instant.EPOCH);
   }
 
   private HomeViewModel home(ShellViewModel shell, SessionSetupViewModel setup) {

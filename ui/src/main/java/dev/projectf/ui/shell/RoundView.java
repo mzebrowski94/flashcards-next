@@ -4,10 +4,12 @@ import atlantafx.base.theme.Styles;
 import dev.projectf.viewmodel.shell.AiAction;
 import dev.projectf.viewmodel.shell.AiPanelViewModel;
 import dev.projectf.viewmodel.shell.AnswerTab;
+import dev.projectf.viewmodel.shell.EvaluationRow;
 import dev.projectf.viewmodel.shell.FollowUpRow;
 import dev.projectf.viewmodel.shell.RoundViewModel;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableDoubleValue;
@@ -25,6 +27,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
@@ -164,11 +167,13 @@ public final class RoundView {
     edge.getStyleClass().add("answer-edge");
     HBox card = new HBox(14, edge, body);
     card.getStyleClass().add("answer-card");
+    Node evaluation = evaluation(ai, scale, selection);
     Node mnemonic = mnemonic(ai, scale, selection);
     Node chat = chat(ai, scale, selection, round);
-    VBox parts = new VBox(12, card, mnemonic, chat);
+    VBox parts = new VBox(12, card, evaluation, mnemonic, chat);
     ScrollPane scroll = new ScrollPane(parts);
     scroll.setFitToWidth(true);
+    Glide.to(evaluation, scroll, ai.landings(AiAction.VOICE_ANSWER));
     Glide.to(mnemonic, scroll, ai.landings(AiAction.MNEMONIC));
     Glide.to(chat, scroll, ai.landings(AiAction.ASK));
     ObservableIntegerValue condensed = ai.landings(AiAction.CONDENSE);
@@ -216,9 +221,43 @@ public final class RoundView {
     return bar;
   }
 
-  private static Node mnemonic(
+  private static Node evaluation(
       AiPanelViewModel ai, ObservableDoubleValue scale, TextSelection selection) {
-    ObservableStringValue markdown = ai.mnemonic();
+    ObservableObjectValue<EvaluationRow> row = ai.evaluation();
+    Label verdict = label(part(row, EvaluationRow::verdict), "evaluation-verdict");
+    Label score = label(part(row, EvaluationRow::score), "evaluation-score");
+    ObservableStringValue tone =
+        Bindings.createStringBinding(
+            () -> "-fx-text-fill: -color-" + row.get().tone() + "-fg;", row);
+    verdict.styleProperty().bind(tone);
+    score.styleProperty().bind(tone);
+    Region spacer = new Region();
+    HBox.setHgrow(spacer, Priority.ALWAYS);
+    HBox head =
+        new HBox(10, label(ai.evaluationTitle(), "mnemonic-caption"), spacer, verdict, score);
+    head.setAlignment(Pos.BASELINE_LEFT);
+    TitledPane transcript =
+        new TitledPane(null, markdown(part(row, EvaluationRow::transcript), scale, selection));
+    transcript.textProperty().bind(ai.transcriptCaption());
+    transcript.setExpanded(false);
+    transcript.setFocusTraversable(false);
+    transcript.getStyleClass().add("evaluation-transcript");
+    VBox card =
+        new VBox(
+            8, head, markdown(part(row, EvaluationRow::feedback), scale, selection), transcript);
+    card.getStyleClass().add("evaluation-card");
+    card.setId("round-evaluation");
+    visible(card, ai.evaluationShown());
+    return card;
+  }
+
+  private static ObservableStringValue part(
+      ObservableObjectValue<EvaluationRow> row, Function<EvaluationRow, String> field) {
+    return Bindings.createStringBinding(() -> field.apply(row.get()), row);
+  }
+
+  private static Node markdown(
+      ObservableStringValue markdown, ObservableDoubleValue scale, TextSelection selection) {
     BorderPane text = new BorderPane();
     text.centerProperty()
         .bind(
@@ -226,6 +265,12 @@ public final class RoundView {
                 () -> new AnswerText(markdown.get(), scale.get(), AnswerText.WHOLE, selection),
                 markdown,
                 scale));
+    return text;
+  }
+
+  private static Node mnemonic(
+      AiPanelViewModel ai, ObservableDoubleValue scale, TextSelection selection) {
+    Node text = markdown(ai.mnemonic(), scale, selection);
     Label caption = label(ai.mnemonicCaption(), "mnemonic-caption");
     VBox body = new VBox(4, caption, text);
     HBox.setHgrow(body, Priority.ALWAYS);

@@ -4,12 +4,18 @@ import dev.projectf.core.library.Card;
 import dev.projectf.core.model.FollowUp;
 import dev.projectf.core.model.Model;
 import dev.projectf.core.model.ModelException;
+import dev.projectf.core.model.Recording;
+import dev.projectf.core.model.VoiceEvaluation;
 import dev.projectf.viewmodel.UiThread;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -45,6 +51,7 @@ public final class AiPanelViewModel {
   private final Model demoModel;
   private final UiThread uiThread;
   private final Executor background;
+  private final InstantSource clock;
   private final Map<Card, CardResults> results = new HashMap<>();
   private final ReadOnlyIntegerWrapper changes = new ReadOnlyIntegerWrapper();
   private final Map<AiAction, ReadOnlyIntegerWrapper> landings = new EnumMap<>(AiAction.class);
@@ -56,24 +63,30 @@ public final class AiPanelViewModel {
   private final ObjectProperty<@Nullable Language> chosenTarget;
   private final BooleanProperty chatFocused = new SimpleBooleanProperty();
   private final StringProperty draft = new SimpleStringProperty("");
+  private final ObjectProperty<Instant> now = new SimpleObjectProperty<>(Instant.EPOCH);
+  private @Nullable Card recordingCard;
+  private Instant recordingSince = Instant.EPOCH;
 
   public AiPanelViewModel(
       ShellViewModel shell,
       Model sessionModel,
       Model demoModel,
       UiThread uiThread,
-      Executor background) {
+      Executor background,
+      InstantSource clock) {
     this.shell = shell;
     this.sessionModel = sessionModel;
     this.demoModel = demoModel;
     this.uiThread = uiThread;
     this.background = background;
+    this.clock = clock;
     model = new ReadOnlyObjectWrapper<>(sessionModel);
     chosenTarget = new SimpleObjectProperty<>(shell.stored().getValue().translationTarget());
     card.addListener((observable, left, shownNow) -> {
       resultsOf(left).draft = draft.get();
       draft.set(resultsOf(shownNow).draft);
       chatFocused.set(false);
+      stopRecording();
     });
   }
 
@@ -115,6 +128,10 @@ public final class AiPanelViewModel {
     }
     if (action == AiAction.ASK) {
       openChat();
+      return;
+    }
+    if (action == AiAction.VOICE_ANSWER) {
+      toggleRecording();
       return;
     }
     if (reply(shown(), action).isPresent()) {
@@ -174,14 +191,29 @@ public final class AiPanelViewModel {
 
   public void retry() {
     Failure failure = shown().failure;
-    if (failure != null) {
+    Recording recording = shown().recording;
+    if (failure == null) {
+      return;
+    }
+    if (failure.action() != AiAction.VOICE_ANSWER) {
       run(failure.action());
+    } else if (recording != null && usable(AiAction.VOICE_ANSWER) && recordingCard == null) {
+      evaluate(card.get(), recording);
     }
   }
 
   public void dismissError() {
     shown().failure = null;
     changed();
+  }
+
+  public void tick() {
+    now.set(clock.instant());
+  }
+
+  public ObservableBooleanValue recording() {
+    return Bindings.createBooleanBinding(
+        () -> recordingCard != null && recordingCard.equals(card.get()), dependencies());
   }
 
   public ObservableBooleanValue connected() {
@@ -226,12 +258,19 @@ public final class AiPanelViewModel {
     return Bindings.createStringBinding(
         () -> {
           CardResults shown = shown();
+          if (action == AiAction.VOICE_ANSWER && recordingCard != null) {
+            return shell.format("ai.voiceAnswer.recording", elapsed());
+          }
           if (shown.pending.contains(action)) {
             return shell.format("ai.working");
           }
+          if (action == AiAction.VOICE_ANSWER) {
+            VoiceEvaluation evaluation = shown.evaluation;
+            return evaluation == null ? "" : score(evaluation);
+          }
           return reply(shown, action).isPresent() ? shell.format("ai.done") : "";
         },
-        dependencies(shell.languageProperty()));
+        dependencies(shell.languageProperty(), now));
   }
 
   public ObservableStringValue actionText(AiAction action) {
@@ -277,6 +316,28 @@ public final class AiPanelViewModel {
   public ObservableBooleanValue mnemonicShown() {
     return Bindings.createBooleanBinding(
         () -> wholeAnswer.get() && shown().replies.containsKey(AiAction.MNEMONIC), dependencies());
+  }
+
+  public ObservableBooleanValue evaluationShown() {
+    return Bindings.createBooleanBinding(
+        () -> wholeAnswer.get() && shown().evaluation != null, dependencies());
+  }
+
+  public ObservableObjectValue<EvaluationRow> evaluation() {
+    return Bindings.createObjectBinding(
+        () -> {
+          VoiceEvaluation evaluation = shown().evaluation;
+          return evaluation == null || !wholeAnswer.get() ? EvaluationRow.NONE : row(evaluation);
+        },
+        dependencies());
+  }
+
+  public ObservableStringValue evaluationTitle() {
+    return shell.text("ai.voiceAnswer.title");
+  }
+
+  public ObservableStringValue transcriptCaption() {
+    return shell.text("ai.voiceAnswer.transcript");
   }
 
   public ObservableBooleanValue chatShown() {
@@ -390,6 +451,11 @@ public final class AiPanelViewModel {
   }
 
   private boolean usable(AiAction action) {
+    if (action == AiAction.VOICE_ANSWER) {
+      return model.get().connected()
+          && !card.get().equals(RoundViewModel.NO_CARD)
+          && !shown().pending.contains(action);
+    }
     return model.get().connected()
         && wholeAnswer.get()
         && (action == AiAction.ASK || !shown().pending.contains(action));
@@ -477,10 +543,75 @@ public final class AiPanelViewModel {
         });
   }
 
-  private void call(Call call, Consumer<String> landing, Consumer<String> failing) {
+  private void toggleRecording() {
+    if (recordingCard != null) {
+      stopRecording();
+      return;
+    }
+    recordingCard = card.get();
+    recordingSince = clock.instant();
+    now.set(recordingSince);
+    changed();
+  }
+
+  private void stopRecording() {
+    Card recorded = recordingCard;
+    if (recorded != null) {
+      recordingCard = null;
+      evaluate(recorded, new Recording(Duration.between(recordingSince, clock.instant())));
+    }
+  }
+
+  private void evaluate(Card asked, Recording recording) {
+    CardResults asking = resultsOf(asked);
+    asking.recording = recording;
+    asking.pending.add(AiAction.VOICE_ANSWER);
+    asking.failure = null;
+    changed();
+    Model askedModel = model.get();
+    call(
+        () -> askedModel.evaluateVoiceAnswer(asked, recording),
+        evaluation -> {
+          asking.pending.remove(AiAction.VOICE_ANSWER);
+          asking.evaluation = evaluation;
+          changed();
+          if (asked.equals(card.get()) && wholeAnswer.get()) {
+            glide(AiAction.VOICE_ANSWER);
+          }
+        },
+        detail -> fail(asked, AiAction.VOICE_ANSWER, detail));
+  }
+
+  private String elapsed() {
+    Duration elapsed = Duration.between(recordingSince, now.get());
+    return String.format(Locale.ROOT, "%d:%02d", elapsed.toMinutes(), elapsed.toSecondsPart());
+  }
+
+  private String score(VoiceEvaluation evaluation) {
+    return shell.format("ai.voiceAnswer.score", String.valueOf(evaluation.score()));
+  }
+
+  private EvaluationRow row(VoiceEvaluation evaluation) {
+    return switch (evaluation.verdict()) {
+      case CORRECT -> row(evaluation, "ai.voiceAnswer.correct", "success");
+      case PARTLY_CORRECT -> row(evaluation, "ai.voiceAnswer.partlyCorrect", "warning");
+      case INCORRECT -> row(evaluation, "ai.voiceAnswer.incorrect", "danger");
+    };
+  }
+
+  private EvaluationRow row(VoiceEvaluation evaluation, String verdictKey, String tone) {
+    return new EvaluationRow(
+        shell.format(verdictKey),
+        tone,
+        score(evaluation),
+        evaluation.feedback(),
+        evaluation.transcript());
+  }
+
+  private <T> void call(Call<T> call, Consumer<T> landing, Consumer<String> failing) {
     background.execute(() -> {
       try {
-        String reply = call.reply();
+        T reply = call.reply();
         uiThread.execute(() -> landing.accept(reply));
       } catch (ModelException failure) {
         String detail = String.valueOf(failure.getMessage());
@@ -496,6 +627,7 @@ public final class AiPanelViewModel {
       case MNEMONIC -> model.mnemonic(card);
       case CONDENSE -> model.condense(card);
       case ASK -> throw new IllegalStateException("A Follow-up is asked by askFollowUp");
+      case VOICE_ANSWER -> throw new IllegalStateException("A Voice answer is sent by evaluate");
     };
   }
 
@@ -555,9 +687,9 @@ public final class AiPanelViewModel {
   private record Failure(AiAction action, String detail) {}
 
   @FunctionalInterface
-  private interface Call {
+  private interface Call<T> {
 
-    String reply() throws ModelException;
+    T reply() throws ModelException;
   }
 
   private static final class Exchange {
@@ -592,6 +724,8 @@ public final class AiPanelViewModel {
     private boolean chatOpen;
     private String draft = "";
     private @Nullable Failure failure;
+    private @Nullable Recording recording;
+    private @Nullable VoiceEvaluation evaluation;
     private AnswerTab tab = AnswerTab.ANSWER;
   }
 }

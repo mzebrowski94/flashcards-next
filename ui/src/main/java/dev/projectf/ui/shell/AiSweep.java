@@ -17,6 +17,7 @@ import javafx.scene.paint.Paint;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
+import org.jspecify.annotations.Nullable;
 
 final class AiSweep extends BooleanPropertyBase {
 
@@ -31,7 +32,7 @@ final class AiSweep extends BooleanPropertyBase {
   private final Rectangle violet = probe("ai-sweep-violet");
   private final FadeTransition fade = new FadeTransition();
   private final RotateTransition spin;
-  private final Node gear;
+  private final @Nullable Node gear;
   private final AnimationTimer timer =
       new AnimationTimer() {
         @Override
@@ -40,14 +41,15 @@ final class AiSweep extends BooleanPropertyBase {
         }
       };
 
-  AiSweep(Region panel, Node gear, ObservableBooleanValue loading) {
+  AiSweep(Region target, @Nullable Node gear, ObservableBooleanValue loading) {
     this.gear = gear;
     border.getStyleClass().add("ai-sweep");
     border.setManaged(false);
     border.setMouseTransparent(true);
     border.setOpacity(0);
-    border.widthProperty().bind(panel.widthProperty());
-    border.heightProperty().bind(panel.heightProperty());
+    border.widthProperty().bind(target.widthProperty());
+    border.heightProperty().bind(target.heightProperty());
+    border.getProperties().put(AiSweep.class, this);
     fade.setNode(border);
     fade.setInterpolator(Interpolator.EASE_OUT);
     spin = new RotateTransition(GEAR_TURN, gear);
@@ -74,11 +76,15 @@ final class AiSweep extends BooleanPropertyBase {
     if (on) {
       fade.setOnFinished(null);
       timer.start();
-      spin.play();
+      if (gear != null) {
+        spin.play();
+      }
     } else {
       fade.setOnFinished(event -> timer.stop());
       spin.stop();
-      gear.setRotate(0);
+      if (gear != null) {
+        gear.setRotate(0);
+      }
     }
     fade.play();
   }

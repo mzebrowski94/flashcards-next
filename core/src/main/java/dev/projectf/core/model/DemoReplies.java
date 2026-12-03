@@ -44,7 +44,12 @@ final class DemoReplies {
               a == b;      // false: dwa obiekty
               a.equals(b); // true: te same znaki
               ```\
-              """),
+              """,
+              new VoiceEvaluation(
+                  Verdict.CORRECT,
+                  90,
+                  "You named both sides: `==` compares references and `equals()` compares content. You could add that `hashCode()` must be overridden together with `equals()`.",
+                  "Double equals checks if it's the same object, and equals compares what's inside, like two strings with the same letters.")),
           new CannedReplies(
               CORE_JAVA,
               "What is the contract between `equals()` and `hashCode()`?",
@@ -80,7 +85,12 @@ final class DemoReplies {
               new Point(1, 2).equals(new Point(1, 2));                  // true
               new Point(1, 2).hashCode() == new Point(1, 2).hashCode(); // true
               ```\
-              """),
+              """,
+              new VoiceEvaluation(
+                  Verdict.PARTLY_CORRECT,
+                  60,
+                  "Right that equal objects need equal hash codes. Missing: the reverse does not hold, and `HashMap` finds the bucket by `hashCode()` before it searches it with `equals()`.",
+                  "If two objects are equal they have to have the same hash code, otherwise hash maps break.")),
           new CannedReplies(
               CORE_JAVA,
               "How do checked and unchecked exceptions differ?",
@@ -112,7 +122,12 @@ final class DemoReplies {
               - Lambdy i strumienie nie przepuszczają wyjątków kontrolowanych, co jest jednym \
               z powodów, dla których wiele nowoczesnych API woli niekontrolowane, na przykład \
               `UncheckedIOException`.\
-              """),
+              """,
+              new VoiceEvaluation(
+                  Verdict.INCORRECT,
+                  20,
+                  "The two were swapped: the compiler forces you to catch or declare **checked** exceptions, not unchecked ones. Unchecked exceptions extend `RuntimeException` and usually mean a programming error.",
+                  "Unchecked exceptions you have to catch, and checked ones can just happen at runtime, like a null pointer.")),
           new CannedReplies(
               CORE_JAVA,
               "What does the `final` keyword mean on a variable, a method and a class?",
@@ -145,7 +160,12 @@ final class DemoReplies {
               names.add("Ada");          // wolno: zmienia się lista
               names = new ArrayList<>(); // błąd kompilacji: referencja jest finalna
               ```\
-              """),
+              """,
+              new VoiceEvaluation(
+                  Verdict.CORRECT,
+                  85,
+                  "All three uses are there. You could add that a `final` reference does not make the object it points to immutable.",
+                  "A final variable can't be reassigned, a final method can't be overridden, and a final class can't be extended.")),
           new CannedReplies(
               CORE_JAVA,
               "What does the Java Stream API give you over a plain loop?",
@@ -185,7 +205,12 @@ final class DemoReplies {
 
               Zwykła pętla jest nadal lepsza, gdy logika potrzebuje wczesnego `return`, \
               wyjątków kontrolowanych albo kilku elementów zmiennego stanu.\
-              """),
+              """,
+              new VoiceEvaluation(
+                  Verdict.PARTLY_CORRECT,
+                  55,
+                  "Shorter, declarative code is one gain. Missing: laziness, easy parallel streams, and that a plain loop is still clearer for simple or stateful work.",
+                  "Streams are shorter, you chain map and filter instead of writing a for loop.")),
           new CannedReplies(
               CLEAN_CODE,
               "What makes a good name for a variable, a method or a class?",
@@ -218,7 +243,12 @@ final class DemoReplies {
               // po
               int daysSinceLastLogin;
               ```\
-              """),
+              """,
+              new VoiceEvaluation(
+                  Verdict.CORRECT,
+                  95,
+                  "A complete answer: intention-revealing, pronounceable, searchable, nouns for classes and verbs for methods.",
+                  "A good name tells you why it exists and what it does, you can say it out loud and search for it, classes are nouns and methods are verbs.")),
           new CannedReplies(
               CLEAN_CODE,
               "Why should a function do one thing, and how do you tell that it does?",
@@ -253,7 +283,12 @@ final class DemoReplies {
                 sendConfirmation(order);
               }
               ```\
-              """),
+              """,
+              new VoiceEvaluation(
+                  Verdict.PARTLY_CORRECT,
+                  65,
+                  "Right about one reason to change. Missing how to tell: a function does one thing when you cannot extract another function from it with a name that is not a restatement of its own.",
+                  "A function should do one thing so it has one reason to change and it's easier to test.")),
           new CannedReplies(
               CLEAN_CODE,
               "When is a code comment a good idea, and when is it a smell?",
@@ -289,7 +324,12 @@ final class DemoReplies {
               // Dostawca płatności odrzuca kwoty z więcej niż dwoma miejscami po przecinku.
               amount = amount.setScale(2, RoundingMode.HALF_EVEN);
               ```\
-              """),
+              """,
+              new VoiceEvaluation(
+                  Verdict.INCORRECT,
+                  25,
+                  "Comments are not good by default: a comment that repeats the code, or excuses a bad name, is a smell. Good comments say *why*, warn, or document a public API.",
+                  "Comments are always good, the more you comment the easier the code is to read.")),
           new CannedReplies(
               CLEAN_CODE,
               "What does the DRY principle say, and when can it go wrong?",
@@ -318,7 +358,12 @@ final class DemoReplies {
               osobno.
               - Zła abstrakcja kosztuje więcej niż duplikacja: taniej jest ją z powrotem \
               rozwinąć, niż dokładać jej kolejne parametry.\
-              """),
+              """,
+              new VoiceEvaluation(
+                  Verdict.CORRECT,
+                  80,
+                  "The principle is right: one authoritative place for each piece of knowledge. You could add when it goes wrong: merging code that only looks alike couples things that change for different reasons.",
+                  "Don't repeat yourself, every piece of knowledge should live in one place in the system.")),
           new CannedReplies(
               CLEAN_CODE,
               "What makes a unit test clean?",
@@ -356,7 +401,12 @@ final class DemoReplies {
                 assertThat(result.declineReason()).isEqualTo(DeclineReason.EXPIRED);
               }
               ```\
-              """));
+              """,
+              new VoiceEvaluation(
+                  Verdict.PARTLY_CORRECT,
+                  50,
+                  "Readability and speed are there. Missing: one concept per test, arrange-act-assert, no logic in the test, and testing behaviour rather than implementation.",
+                  "A clean test is readable and fast and you can run it any time.")));
 
   private DemoReplies() {}
 

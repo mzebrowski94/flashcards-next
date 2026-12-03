@@ -25,7 +25,8 @@ public interface Model {
   ///
   /// It has canned replies for the Cards of the demo Library, matched by Deck and question, and a
   /// templated reply naming the AI action for any other Card. A Follow-up whose question contains
-  /// "fail" fails.
+  /// "fail" fails. A Voice answer gets the demo Card's canned Evaluation, or a Partly correct one
+  /// at 50 % for any other Card.
   static Model mock(Duration delay) {
     return new MockModel(delay);
   }
@@ -71,4 +72,12 @@ public interface Model {
   /// @return the reply in Markdown
   /// @throws ModelException when the Model cannot reply
   String followUp(Card card, List<FollowUp> earlier, String question) throws ModelException;
+
+  /// The Model's Evaluation of the user's spoken answer to the Card's question.
+  ///
+  /// @param card the Card, with its question, Markdown answer, Deck and Category path
+  /// @param recording the Voice answer as recorded
+  /// @return the verdict, score, feedback and transcript
+  /// @throws ModelException when the Model cannot reply
+  VoiceEvaluation evaluateVoiceAnswer(Card card, Recording recording) throws ModelException;
 }

@@ -106,7 +106,7 @@ public final class App extends Application {
       configProblem = config.path() + ": " + e.getMessage();
     }
     AiPanelViewModel ai =
-        new AiPanelViewModel(viewModel, sessionModel, Model.mock(), uiThread, background);
+        new AiPanelViewModel(viewModel, sessionModel, Model.mock(), uiThread, background, clock);
     RoundViewModel round = new RoundViewModel(viewModel, clock, summary, ai);
     SessionSetupViewModel sessionSetup =
         new SessionSetupViewModel(

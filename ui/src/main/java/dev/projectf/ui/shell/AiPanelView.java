@@ -138,9 +138,22 @@ final class AiPanelView {
             action(viewModel, AiAction.ASK, Material2OutlinedAL.FORUM),
             action(viewModel, AiAction.TRANSLATE, Material2OutlinedMZ.TRANSLATE),
             action(viewModel, AiAction.MNEMONIC, Material2OutlinedAL.LIGHTBULB),
-            action(viewModel, AiAction.CONDENSE, Material2OutlinedMZ.SHORT_TEXT));
+            action(viewModel, AiAction.CONDENSE, Material2OutlinedMZ.SHORT_TEXT),
+            voiceAnswer(viewModel));
     shown(row, viewModel.expanded());
     return row;
+  }
+
+  private static Node voiceAnswer(AiPanelViewModel viewModel) {
+    Button button = action(viewModel, AiAction.VOICE_ANSWER, Material2OutlinedMZ.RECORD_VOICE_OVER);
+    AiSweep sweep = new AiSweep(button, null, viewModel.recording());
+    sweep.border().getStyleClass().add("ai-action-sweep");
+    StackPane voice = new StackPane(button, sweep.border());
+    voice.getChildren().addAll(sweep.probes());
+    voice.setMaxWidth(Double.MAX_VALUE);
+    HBox.setHgrow(voice, Priority.ALWAYS);
+    Ticker.whileOn(voice, viewModel.recording(), viewModel::tick);
+    return voice;
   }
 
   private static Button action(AiPanelViewModel viewModel, AiAction action, Ikon ikon) {

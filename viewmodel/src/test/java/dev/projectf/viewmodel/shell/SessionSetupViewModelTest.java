@@ -42,7 +42,13 @@ final class SessionSetupViewModelTest {
           shell,
           () -> Instant.EPOCH,
           new RoundSummaryViewModel(shell, () -> Instant.EPOCH),
-          new AiPanelViewModel(shell, Model.none(), Model.none(), Runnable::run, Runnable::run));
+          new AiPanelViewModel(
+              shell,
+              Model.none(),
+              Model.none(),
+              Runnable::run,
+              Runnable::run,
+              () -> Instant.EPOCH));
   private final FakeScanner scanner = new FakeScanner();
   private final List<Runnable> pendingScans = new ArrayList<>();
   private @Nullable Path chosenFolder;

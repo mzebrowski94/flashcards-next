@@ -39,7 +39,12 @@ final class HomeViewModelTest {
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, quits::incrementAndGet);
   private final AiPanelViewModel ai =
       new AiPanelViewModel(
-          shell, Model.none(), Model.mock(Duration.ZERO), Runnable::run, Runnable::run);
+          shell,
+          Model.none(),
+          Model.mock(Duration.ZERO),
+          Runnable::run,
+          Runnable::run,
+          () -> Instant.EPOCH);
   private final SessionSetupViewModel sessionSetup =
       new SessionSetupViewModel(
           shell,

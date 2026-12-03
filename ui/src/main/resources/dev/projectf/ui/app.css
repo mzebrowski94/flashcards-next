@@ -461,6 +461,20 @@
 .ai-sweep-cyan { -fx-fill: -app-ai-cyan; }
 .ai-sweep-violet { -fx-fill: -app-ai-violet; }
 
+.ai-action-sweep {
+  -fx-arc-width: 24;
+  -fx-arc-height: 24;
+}
+
+.evaluation-card {
+  -fx-background-color: -color-bg-subtle;
+  -fx-background-radius: 14;
+  -fx-padding: 12 16 12 16;
+}
+
+.evaluation-verdict { -fx-font-size: 15px; -fx-font-weight: bold; }
+.evaluation-score { -fx-font-size: 15px; -fx-font-weight: bold; }
+
 .mnemonic-card {
   -fx-background-color: -color-accent-subtle;
   -fx-background-radius: 14;

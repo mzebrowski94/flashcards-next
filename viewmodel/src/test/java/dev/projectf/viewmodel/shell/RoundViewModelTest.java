@@ -32,7 +32,13 @@ final class RoundViewModelTest {
           shell,
           () -> Instant.EPOCH,
           new RoundSummaryViewModel(shell, () -> Instant.EPOCH),
-          new AiPanelViewModel(shell, Model.none(), Model.none(), Runnable::run, Runnable::run));
+          new AiPanelViewModel(
+              shell,
+              Model.none(),
+              Model.none(),
+              Runnable::run,
+              Runnable::run,
+              () -> Instant.EPOCH));
   private final List<Seen> seen = new ArrayList<>();
 
   @Test
@@ -367,6 +373,7 @@ final class RoundViewModelTest {
             tuple(List.of("2"), "Translate"),
             tuple(List.of("3"), "Mnemonic"),
             tuple(List.of("4"), "Condense"),
+            tuple(List.of("5"), "Voice answer"),
             tuple(List.of("Shift+2"), "Switch the language of the Translation"),
             tuple(List.of("T"), "Next tab"),
             tuple(List.of("Enter"), "Send the Follow-up"),

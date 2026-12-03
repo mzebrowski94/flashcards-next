@@ -4,7 +4,8 @@ public enum AiAction {
   ASK("1", "ai.ask"),
   TRANSLATE("2", "ai.translate"),
   MNEMONIC("3", "ai.mnemonic"),
-  CONDENSE("4", "ai.condense");
+  CONDENSE("4", "ai.condense"),
+  VOICE_ANSWER("5", "ai.voiceAnswer");
 
   private final String key;
   private final String labelKey;

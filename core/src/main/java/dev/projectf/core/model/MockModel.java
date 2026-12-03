@@ -65,6 +65,19 @@ final class MockModel implements Model {
         "A real Model would answer this question about the Card here.");
   }
 
+  @Override
+  public VoiceEvaluation evaluateVoiceAnswer(Card card, Recording recording) {
+    await();
+    CannedReplies canned = DemoReplies.of(card);
+    return canned != null
+        ? canned.evaluation()
+        : new VoiceEvaluation(
+            Verdict.PARTLY_CORRECT,
+            50,
+            template("Voice answer", card.question(), "What the answer missed would be here."),
+            "What a real Model heard would be here.");
+  }
+
   private void await() {
     CompletableFuture.runAsync(
             () -> {}, CompletableFuture.delayedExecutor(delay.toNanos(), TimeUnit.NANOSECONDS))
