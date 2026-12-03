@@ -2,7 +2,7 @@
 
 ## Destination
 
-On `main`, the Round has an AI panel with four AI actions (Ask, Translate, Mnemonic, Condense) working against a mock Model, with its disconnected, loading and error states and AI results kept per Card for the app run; Home has a "Demo session – AI features" entry. [Backend handoff](backend-handoff.md) is ready to feed the session that specifies the real Model backend. No real model is called.
+On `main`, the Round has an AI panel with five AI actions (Ask, Translate, Mnemonic, Condense, Voice answer) working against a mock Model, with its disconnected, loading and error states, a Cancel for the shown Card's requests, and AI results kept per Card for the app run; Home has a "Demo session – AI features" entry. [Backend handoff](backend-handoff.md) is ready to feed the session that specifies the real Model backend. No real model is called.
 
 ## Notes
 
@@ -11,15 +11,17 @@ On `main`, the Round has an AI panel with four AI actions (Ask, Translate, Mnemo
 - **Product language.** Each term goes into `GLOSSARY.md` in the commit that first uses it.
   - **Model**: the language model the app talks to; connected or not.
   - **AI panel**: the bottom panel of the Round that holds the AI actions.
-  - **AI action**: one button of the AI panel: Ask, Translate, Mnemonic, Condense.
+  - **AI action**: one button of the AI panel: Ask, Translate, Mnemonic, Condense, Voice answer.
+  - **Voice answer**: the user's spoken answer to the question, recorded with `5` (simulated in this skeleton) and sent to the Model with the Card.
+  - **Evaluation**: the Model's verdict (Correct, Partly correct, Incorrect), score in %, feedback and transcript for one Voice answer.
   - **Condensed answer**: the answer shortened to its key points. Never "summary" (that is the Round summary).
   - **Translation**: the answer in the other language (PL or EN).
   - **Mnemonic**: a short memory aid for the Card.
   - **Follow-up**: a question the user asks the Model about the Card, with its reply. Never "question" (that is the Card's).
   - **AI results**: everything AI actions produced for one Card.
   - **Demo session**: the Session over the bundled demo Library, whose Model is always the mock.
-  - UI words, EN / PL: "AI" panel title; "Ask" / "Zapytaj", "Translate" / "Przetłumacz", "Mnemonic" / "Mnemotechnika", "Condense" / "Skróć"; tabs "Answer" / "Odpowiedź", "Condensed" / "Skrót", "Translation" / "Tłumaczenie"; "Demo session – AI features" / "Sesja demo – funkcje AI". Tickets may refine wording.
-- **Keys on the Round**, added to the ui-skeleton table: `0` collapses or expands the AI panel; `1` Ask, `2` Translate, `3` Mnemonic, `4` Condense. Home: `1` New session, `2` Resume, `3` Demo session, `4` Exit.
+  - UI words, EN / PL: "AI" panel title; "Ask" / "Zapytaj", "Translate" / "Przetłumacz", "Mnemonic" / "Mnemotechnika", "Condense" / "Skróć", "Voice answer" / "Odpowiedz głosem"; tabs "Answer" / "Odpowiedź", "Condensed" / "Skrót", "Translation" / "Tłumaczenie"; "Demo session – AI features" / "Sesja demo – funkcje AI". Tickets may refine wording.
+- **Keys on the Round**, added to the ui-skeleton table: `0` collapses or expands the AI panel; `1` Ask, `2` Translate, `3` Mnemonic, `4` Condense, `5` Voice answer (starts and stops the recording), `X` cancels the shown Card's AI requests and recording. Home: `1` New session, `2` Resume, `3` Demo session, `4` Exit.
 - **The Model port** lives in `core`, blocking, one method per AI action; ViewModels call it off the UI thread with the existing executor and `UiThread`. Adapters: `NoModel` (disconnected) and `MockModel` (canned replies after a delay, no `Thread.sleep`: `AntiSlopRulesTest` bans it). Normal Sessions use the Model the configuration names ([First configuration key: the Model connection](issues/01-first-configuration-key.md); `NoModel` until then); the Demo session always uses `MockModel`.
 - **AI results lifetime.** In memory for the app run, keyed by Card: they survive "Again", "New quiz" and going back with `←`; never written to disk.
 - **When AI actions run.** Only once the whole answer shows (after the Hint step with Hints on). A request keeps running when the user leaves its Card and its result lands on that Card. The loading animation shows only while the shown Card has a pending request. One pending request per AI action per Card; the others stay usable. A failed request shows a short error with a retry.
@@ -49,3 +51,4 @@ On `main`, the Round has an AI panel with four AI actions (Ask, Translate, Mnemo
 - A Settings screen for Model parameters (a later stage, per the human).
 - Writing AI results to disk, or any cache across app runs.
 - Translating the question, and languages other than PL and EN.
+- Real microphone capture and speech-to-text for the Voice answer: the skeleton simulates the recording; what a `Recording` carries is a backend decision.
