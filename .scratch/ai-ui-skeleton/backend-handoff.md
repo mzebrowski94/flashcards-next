@@ -72,3 +72,19 @@ public final class ModelException extends Exception { public ModelException(Stri
 - `translate(card, target)` gets `Locale.forLanguageTag("pl")` or `Locale.ENGLISH`, nothing else; the request's target is fixed when it is asked, so a switch while it runs does not change it. Translate the answer only: the question is never sent for translation and never shown translated.
 - The target defaults to English, independent of the UI language; the user switches it with the flag chip on the Translate button or `Shift+2`, and the choice is kept in `state.properties` as `translationTarget=POLISH|ENGLISH`. It is state, not configuration.
 - One call per Card and target for the app run: a second Translate in the same target only opens the tab, and the other target asks again while the first stays kept. The reply is drawn by the same Markdown renderer as the answer, so it should keep the answer's Markdown structure.
+
+### The Voice answer ([ticket 09](issues/09-voice-answer.md))
+
+- **Port.** One more blocking method on `Model`, with two records and an enum in `core.model`:
+
+  ```java
+  VoiceEvaluation evaluateVoiceAnswer(Card card, Recording recording) throws ModelException;
+
+  public record Recording(Duration length) {}
+  public record VoiceEvaluation(Verdict verdict, int score, String feedback, String transcript) {}
+  public enum Verdict { CORRECT, PARTLY_CORRECT, INCORRECT }
+  ```
+
+  `score` is 0-100 and is shown as "80 %". `feedback` is Markdown about what the answer missed or could add, drawn by the answer's renderer. `transcript` is what the Model heard, shown as Markdown under a collapsed "What you said".
+- **The recording is simulated.** There is no microphone, no audio and no speech-to-text: the first `5` notes the time, the second builds a `Recording` holding only the elapsed `Duration`. The mock Model ignores the length. The backend decides what a `Recording` carries, audio bytes with their format or a transcript from speech-to-text, and where the capture lives (a port beside `Model`, or inside the adapter). The UI does not need to change: it only creates the record and passes it on.
+- **Calls.** It is allowed at any step (before the reveal, in the Hint step, after it) with a connected Model. There is one recording at a time in the app, and one pending Evaluation per Card. Leaving the Card stops the recording and sends it for that Card. A new Evaluation replaces the Card's old one. A failed call is retried with the same `Recording`, so it must be safe to send twice. The feedback must not lean on the user seeing the answer first: it shows only once the whole answer shows.
