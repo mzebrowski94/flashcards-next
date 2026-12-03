@@ -58,3 +58,12 @@ public final class ModelException extends Exception { public ModelException(Stri
 ### The Condensed answer ([ticket 06](issues/06-condensed-answer-tabs.md))
 
 - `condense(card)` is called once per Card for the app run, on the same executor and with the same failure handling as the Mnemonic. A second Condense on that Card only switches to its tab. The reply is drawn in the answer card by the same Markdown renderer as the Card's answer, so it should use the Markdown the answers use and nothing richer.
+
+### Configuration ([ticket 01](issues/01-first-configuration-key.md))
+
+- **Keys.** `model.provider` (`none` | `mock`, any case; default `none`), `model.endpoint` and `model.name` (blank by default; bound into `ModelConfig` but unused until the backend). Defaults in `core/src/main/resources/dev/projectf/core/model/ModelConfig.properties`; they bind to `record ModelConfig(Provider provider, String endpoint, String name)` in `core.model`.
+- **Override file.** `config.properties` beside `state.properties`: `%APPDATA%\Flashcards\config.properties` on Windows, `$XDG_CONFIG_HOME/flashcards/config.properties` (or `~/.config/flashcards/`) elsewhere. A missing file or a missing key means the default. It is read once at start; a change needs a restart.
+- **A bad file** (a key that is not a component, a provider that does not exist, an unreadable file) leaves normal Sessions with `Model.none()` and shows a toast on Home with the file and the binder's message. The Demo session always uses `Model.mock()`.
+- **Adding a provider.** A constant in `ModelConfig.Provider`, its case in `Model.of(ModelConfig)` (an exhaustive switch, so the compiler names the missing case), and a factory beside `Model.none()` and `Model.mock()` that receives the `ModelConfig`.
+- **Adding a key.** A component on `ModelConfig` and a line in its default file; the commit names it in a `Config-Key:` trailer, or the hook rejects it. `ConfigBinder` reads `String` and enums only: a timeout as `Duration` needs the `Duration` branch first (ADR 0001 lists the types). `config.properties` is plain text in the user profile, so it is no place for an API key; where secrets live is still open.
+
