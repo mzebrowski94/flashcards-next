@@ -25,3 +25,10 @@
 |---|---|---|---|---|---|
 | 07-translation-tab | done | 48b9cbb | 1.55 | 24 |  |
 | 08-follow-ups-chat | done | 73b67d4 | 2.86 | 58 |  |
+
+## 2026-12-03 14:15
+
+| Ticket | Outcome | Commit | Cost (USD) | Turns | Note |
+|---|---|---|---|---|---|
+| 09-voice-answer | done | 2d21bbe | 3.28 | 50 |  |
+| 10-cancel-ai-requests | done | 4d1c039 | 1.90 | 27 |  |
