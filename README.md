@@ -1,49 +1,45 @@
-# javafx-agent-starter
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo-light.svg" alt="Flashcards NEXT" width="489">
+  </picture>
+</p>
 
-![Java 25](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
-![JavaFX 27](https://img.shields.io/badge/JavaFX-27-1E88E5)
-![Maven 3.10.2](https://img.shields.io/badge/Maven-3.10.2-C71A36?logo=apachemaven&logoColor=white)
-![Claude Code](https://img.shields.io/badge/Claude_Code-harness-D97757?logo=claude&logoColor=white)
-![License MIT](https://img.shields.io/badge/License-MIT-green)
+> [!WARNING]
+> **The AI backend is still a TODO.** Outside the Demo session the AI panel just says "not connected". To see the AI features, pick **Demo session – AI features** on the home screen: it answers with canned replies, and Voice answer is simulated (no microphone yet).
 
-My latest practice run at setting up a Java project for AI coding agents, built on earlier attempts. It's a GitHub template: an empty JavaFX desktop app in a harness that defines "done" and fails the build when it isn't.
+Built on my [javafx-agent-starter](https://github.com/mzebrowski94/javafx-agent-starter) template: a JavaFX skeleton plus a harness that keeps AI coding agents (Claude Code) honest. The build gates, hooks and agent workflow all come from there; [`docs/harness.md`](docs/harness.md) walks through them.
 
-> ### 📖 [`docs/harness.md`](docs/harness.md): the harness, practice by practice
->
-> The heart of this repo. 44 practices for working with coding agents, each with the reason it exists and the file that carries it. 15 hold through the build, 8 through tests, and 21 are still written guidance. A test fails `verify` when one of its pointers goes stale, so the table can't quietly drift away from the repo.
+## What it is
 
-## What you get
+A desktop flashcards app for your own Markdown notes. Point it at a folder, and every `.md` file in it becomes a deck of cards (subfolders become categories). Then:
 
-- **A small, layered skeleton.** Maven modules `core` (plain Java, no JavaFX), `viewmodel` (`javafx-base` only), `ui` (views and the composition root) and a test-only `architecture` module. The UI is built in code with AtlantaFX; there is no FXML.
-- **One definition of done.** `./mvnw verify` runs every gate: javac with `-Werror`, Error Prone with 74 curated checks, NullAway, Checkstyle, Spotless, Maven Enforcer, ArchUnit and the tests. It never goes online.
-- **A harness for Claude Code** in `.claude/`. Agents verify through a script that prints only what to fix, and a Stop hook won't let a session end on a red tree. Changing `CLAUDE.md`, the gate configs or the hooks needs a human's OK, through an edit tool or a plain shell write. `git push` is denied, and version bumps happen only in a human-started `/upgrade-deps` session.
-- **Commits as the project's memory.** A `commit-msg` hook enforces a format with a Why paragraph and `Decision:` trailers, so the next agent can read why something exists before undoing it.
+- **Review** every card one by one, in order or shuffled, or take a short **Quiz** with a random sample.
+- Turn on **Hints** to see the first few words of the answer before the whole thing.
+- Use the **AI panel** on a card: **Ask** a follow-up question, **Translate** the answer (Polish ↔ English), get a **Mnemonic**, a **Condensed** answer, or record a **Voice answer** and get it graded.
+- Drive it all from the keyboard: `F1` shows every shortcut.
 
-## 🔧 Still to do
+![The demo session: home, session setup, a card with a hint, the answer, then Translate, Mnemonic, Condense, Ask, Voice answer and the round summary](docs/images/demo.gif)
 
-- [x] Full AFK mode: agents work a queue of prepared tickets unattended, one commit per ticket on their own branch, and block a ticket instead of waiting for an answer.
-- [ ] CI: the gates run only locally.
-- [ ] A one-command app start: `exec:exec@run` still needs a fresh `install` of the modules first.
+## Try it
 
-## Getting started
+You need **JDK 25**. Maven comes with the wrapper. Then, from the repo root:
 
-You need JDK 25 and Git; on Windows, use Git Bash, since the hooks are shell scripts. Maven comes with the wrapper. Claude Code is optional: the build works without it.
+```
+./mvnw -q -Prun -pl ui -am package -DskipTests
+```
 
-Tested on Windows 11 and Ubuntu 24.04 (WSL2); macOS untested. On Linux, install `unzip` before the first `./mvnw`.
+It builds the app and starts it, and it's the same line in PowerShell, Git Bash or a Linux shell (in `cmd.exe`, drop the `./`). The first run downloads the dependencies, so give it a minute.
 
-1. Create a repository from this template and clone it.
-2. Run `./mvnw verify`. The first run also installs the `commit-msg` hook.
-3. Replace the `projectf` placeholders (the `dev.projectf` packages, the Maven coordinates, the `CLAUDE.md` heading) with your project's name, and fill in the product pillars in `CLAUDE.md`.
+👉 **To test the AI features, pick "Demo session – AI features"** (or press `3`) on the home screen. It opens two sample decks with every AI action wired to a mock Model.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `./mvnw verify` | Runs every gate. Green means done. |
+| `./mvnw -q -Prun -pl ui -am package -DskipTests` | Builds and starts the app. |
+| `./mvnw verify` | Runs every check: compiler, Error Prone, NullAway, Checkstyle, Spotless, ArchUnit and the tests. Green means done. |
 | `bash .claude/scripts/verify.sh` | What agents run: formats the code, then runs `verify` and prints only the errors. |
-| `./mvnw -q install -DskipTests && ./mvnw -q -pl ui exec:exec@run` | Starts the app with JavaFX on the module path. |
-| "Work tickets 03-05 of afk in AFK mode" (inside Claude Code) | The `/afk` skill checks the tickets with you, then works them unattended on branch `afk/<effort>`. |
-| `/upgrade-deps` (inside Claude Code) | Lists available updates, bumps the ones you pick, verifies and commits. |
 
 ## License
 
