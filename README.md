@@ -6,7 +6,9 @@
 </p>
 
 > [!WARNING]
-> **The AI backend is still a TODO.** Outside the Demo session the AI panel just says "not connected". To see the AI features, pick **Demo session – AI features** on the home screen: it answers with canned replies, and Voice answer is simulated (no microphone yet).
+> **The AI backend is still a TODO.**
+>
+> To see the AI features, pick **Demo session – AI features** on the home screen: it answers with canned replies, and Voice answer is simulated (no microphone yet).
 
 Built on my [javafx-agent-starter](https://github.com/mzebrowski94/javafx-agent-starter) template: a JavaFX skeleton plus a harness that keeps AI coding agents (Claude Code) honest. The build gates, hooks and agent workflow all come from there; [`docs/harness.md`](docs/harness.md) walks through them.
 
