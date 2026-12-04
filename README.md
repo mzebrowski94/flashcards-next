@@ -18,7 +18,12 @@ A desktop flashcards app for your own Markdown notes. Point it at a folder, and 
 
 - **Review** every card one by one, in order or shuffled, or take a short **Quiz** with a random sample.
 - Turn on **Hints** to see the first few words of the answer before the whole thing.
-- Use the **AI panel** on a card: **Ask** a follow-up question, **Translate** the answer (Polish ↔ English), get a **Mnemonic**, a **Condensed** answer, or record a **Voice answer** and get it graded.
+- Use the **AI panel** on a card:
+  - **Ask** (`1`): chat with the AI about the card, e.g. "can you show an example?".
+  - **Translate** (`2`): the answer in Polish or English, in its own tab next to the original.
+  - **Mnemonic** (`3`): a short memory aid shown under the answer.
+  - **Condense** (`4`): the answer cut down to its key points, in its own tab.
+  - **Voice answer** (`5`): say your answer out loud and get a verdict, a score and feedback. Works before you reveal the answer, too.
 - Drive it all from the keyboard: `F1` shows every shortcut.
 
 ![The demo session: home, session setup, a card with a hint, the answer, then Translate, Mnemonic, Condense, Ask, Voice answer and the round summary](docs/images/demo.gif)
