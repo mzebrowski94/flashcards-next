@@ -58,6 +58,12 @@ _Avoid_: preview, teaser, partial answer.
 **Model**: the language model the app talks to for its AI features, either connected or not.
 _Avoid_: AI, LLM, assistant, backend.
 
+**Provider**: the service that runs a Model and answers the app's calls to it: Ollama, Anthropic or any OpenAI-compatible server.
+_Avoid_: backend, engine, vendor, API.
+
+**Model connection**: what the user sets to reach a Model: the Provider, its address, the Model's name and, where the Provider needs one, a key.
+_Avoid_: model config, AI settings, endpoint.
+
 **Follow-up**: a question the user asks the Model about a Card, together with the Model's reply.
 _Avoid_: question, chat message, prompt.
 

@@ -1,0 +1,52 @@
+# AI backend
+
+## Destination
+
+Every architectural decision for the real Model backend is made: the library, the `model` module and its fence, the Model connection configuration (properties file and a Settings screen), where API keys live, failures, timeouts and cancel, and the prompts per AI action. ADRs exist where a decision is hard to reverse. The way is written down as `ready-for-agent` implementation tickets in this effort, so `/afk` can build normal Sessions that talk to Ollama, Anthropic or any OpenAI-compatible server for Ask, Translate, Mnemonic and Condense. This map plans; it builds nothing.
+
+## Notes
+
+- **Input.** [Backend handoff](../ai-ui-skeleton/backend-handoff.md) holds everything the UI skeleton settled: the `Model` port in `core.model` (blocking, one method per AI action, `ModelException`), threading on virtual threads, Cancel, the `ModelConfig` keys and ADR `docs/adr/0001-config-binding.md`. Read it before any ticket.
+- **Ticket types.** `Type:` is `research` (AFK, resolved by a subagent with the `research` skill, findings on a local `research/<name>` branch, never merged; agents do not push), `grilling` (HITL: `grilling` and `domain-modeling` skills), `prototype` (HITL: `prototype` skill), `task` (HITL here). `Status:` is `ready-for-human`, `ready-for-agent`, `claimed` or `resolved`. A ticket is unblocked when every ticket in its `Blocked by:` is `resolved`. Ticket `04` should also consult the `codebase-design` skill.
+- **Planning only.** Implementation is written as `ready-for-agent` tickets once the decisions behind it are closed, and run by `/afk` outside this map. A new dependency is chosen in a HITL ticket.
+- **Settled while charting (2026-12-13).**
+  - Providers: Ollama (local), Anthropic, and a generic OpenAI-compatible one. Ollama is its own Provider in the configuration and on the Settings screen, with its own defaults and its list of installed models, whether or not it shares an adapter with OpenAI-compatible. Adding a Provider stays one constant and one adapter.
+  - One active Model for every AI action at a time.
+  - The library is chosen from research, Spring AI included, against: no Spring container, dependency weight and convergence, interrupt on virtual threads, timeouts, structured output, streaming later, release cadence.
+  - Adapters live in a new Maven module `model`; the `Model` port stays in `core`; only `ui` (the composition root `App`) reaches `model`, `viewmodel` never does.
+  - Configuration stays flat: `model.provider` (`none` | `mock` | `ollama` | `anthropic` | `openai-compatible`), `model.endpoint` (blank means the Provider's default; required for OpenAI-compatible), `model.name`, and a new `model.timeout` (about 120 s by default; local Models on a CPU are slow). Switching the Provider on the Settings screen resets the address and the Model name to the new Provider's defaults. No per-Provider sections.
+  - API keys are never in `config.properties`: the OS credential store, one key per Provider so a switch keeps them, with an environment variable as a fallback.
+  - A Settings screen for the Model connection writes `config.properties` and swaps the active Model without a restart; a hand edit of the file still works and is read at the next start. The file is not watched.
+  - Settings lists the Provider's Models (Ollama `/api/tags`, `/v1/models` elsewhere) and has "Test connection". `connected()` means configured, not reachable: an unreachable Provider shows the usual error with Retry on the first AI action. No check at start.
+  - Cancel interrupts the HTTP call: `Future.cancel(true)`, so Error Prone's `Interruption` check changes in `config/errorprone.cfg` (the human's edit).
+  - One fixed reply length limit per AI action, in code. No cost tracking.
+  - Prompts are templates in the `model` module's resources, one per AI action, shared by every Provider; the user does not edit them. A reply is in the language of the Card's answer, except a Translation.
+  - Tests: adapters run against a fake HTTP server on the JDK's `com.sun.net.httpserver` with recorded replies, so `verify` stays offline; a manual smoke test against a live Ollama and Claude stays out of `verify`.
+  - A cloud Provider (Anthropic, OpenAI-compatible) gets one line on the Settings screen saying the Card's text leaves the machine; no separate consent.
+  - Voice answer: with a real Provider, `5` or its button shows a toast saying the feature is not implemented yet. The Demo session (and `mock`) keep the simulated flow.
+- **Product language.** `GLOSSARY.md` has **Provider** and **Model connection** (2026-12-13).
+
+## Decisions so far
+
+<!-- the index: one line per closed ticket, enough to judge relevance, then zoom the link for the detail the ticket holds -->
+
+- [AI library for Java](issues/01-ai-library-for-java.md): recommends no AI library (JDK `HttpClient` + Jackson 2.x, two adapters); LangChain4j runner-up; Spring AI and the official SDKs too heavy (120-140 MB, 10-17 convergence pins).
+- [Provider APIs](issues/02-provider-apis.md): one OpenAI-compatible adapter serves Ollama (losing only `num_ctx` per request); Anthropic keeps its own Messages API; per-Provider quirks for tokens, errors and retries.
+- [OS credential store from Java](issues/03-os-credential-store.md): known libraries unmaintained, alternatives young; recommends our own FFM adapter, Windows first, environment variable fallback; needs `--enable-native-access`.
+
+## Not yet specified
+
+- The implementation tickets themselves: how the adapters, the `model` module, the configuration write and reload, the key storage, the Settings screen and the Voice answer toast slice into `ready-for-agent` tickets, once the decisions behind each are closed.
+- Streaming replies token by token: what it costs in the chosen library and whether the port and the AI panel should take it.
+- Whether Home or the AI panel shows which Provider and Model are active, and how the Settings screen is reached (Home, the AI panel's gear, a Shortcut).
+- Whether a long Condensed answer, Translation or the AI panel needs a size limit once real replies are longer than the mock's (carried over from [AI UI skeleton](../ai-ui-skeleton/map.md)).
+- Diagnostics: whether failed calls are logged anywhere the user or a developer can read.
+
+## Out of scope
+
+- A real Voice answer: microphone capture, speech-to-text, and what a `Recording` carries. A separate effort; here only the "not implemented yet" toast.
+- A different Model per AI action.
+- Cost or token tracking and spend limits.
+- Prompts the user can edit.
+- Watching `config.properties` for changes while the app runs.
+- Writing AI results to disk, or any cache across app runs.
