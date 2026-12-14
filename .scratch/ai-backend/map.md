@@ -33,10 +33,11 @@ Every architectural decision for the real Model backend is made: the library, th
 - [AI library for Java](issues/01-ai-library-for-java.md): recommends no AI library (JDK `HttpClient` + Jackson 2.x, two adapters); LangChain4j runner-up; Spring AI and the official SDKs too heavy (120-140 MB, 10-17 convergence pins).
 - [Provider APIs](issues/02-provider-apis.md): one OpenAI-compatible adapter serves Ollama (losing only `num_ctx` per request); Anthropic keeps its own Messages API; per-Provider quirks for tokens, errors and retries.
 - [OS credential store from Java](issues/03-os-credential-store.md): known libraries unmaintained, alternatives young; recommends our own FFM adapter, Windows first, environment variable fallback; needs `--enable-native-access`.
+- [Model module and its fence](issues/04-model-module-and-fence.md): module `model`, one package `dev.projectf.model`, `Models.of(ModelConfig)` moves there, only `App` reaches it, ViewModels get a `Function<ModelConfig, Model>`; `AiPanelViewModel` swaps its session Model and running requests finish on the old one; ADR 0003.
 
 ## Not yet specified
 
-- The implementation tickets themselves: how the adapters, the `model` module, the configuration write and reload, the key storage, the Settings screen and the Voice answer toast slice into `ready-for-agent` tickets, once the decisions behind each are closed.
+- The implementation tickets themselves: how the adapters, the `model` module, the configuration write and reload, the key storage, the Settings screen and the Voice answer toast slice into `ready-for-agent` tickets, once the decisions behind each are closed. The step that creates the `model` module edits the root `pom.xml` and `CLAUDE.md`, which AFK cannot write.
 - Streaming replies token by token: what it costs in the chosen library and whether the port and the AI panel should take it.
 - Whether Home or the AI panel shows which Provider and Model are active, and how the Settings screen is reached (Home, the AI panel's gear, a Shortcut).
 - Whether a long Condensed answer, Translation or the AI panel needs a size limit once real replies are longer than the mock's (carried over from [AI UI skeleton](../ai-ui-skeleton/map.md)).
