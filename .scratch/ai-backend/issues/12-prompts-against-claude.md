@@ -6,7 +6,7 @@ Blocked by: 10
 
 ## Question
 
-Do the prompts settled in [Prompts per AI action](10-prompts-per-ai-action.md) on the local Model hold on Claude, and what changes for the Anthropic Provider? Try them on the same demo Cards through the Messages API and settle:
+Do the prompts settled in [Prompts per AI action](10-prompts-per-ai-action.md) on the local Model ([the templates](../assets/prompts/); its harness on the local branch `prototype/prompts` takes a Provider with small changes) hold on Claude, and what changes for the Anthropic Provider? Try them on the same demo Cards through the Messages API and settle:
 
 - which Claude Model is the one to try (and suggest as the Settings default text, if any);
 - whether a template needs a change for Claude, given that every Provider shares one template per AI action;
