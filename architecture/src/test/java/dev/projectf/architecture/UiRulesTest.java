@@ -17,7 +17,7 @@ final class UiRulesTest {
   private static final Set<String> LISTENER_METHODS = Set.of("addListener", "subscribe");
 
   @ArchTest
-  static final ArchRule ONLY_THE_COMPOSITION_ROOT_REACHES_CORE =
+  static final ArchRule ONLY_THE_COMPOSITION_ROOT_REACHES_CORE_AND_MODEL =
       noClasses()
           .that(MAIN_CODE)
           .and()
@@ -26,10 +26,10 @@ final class UiRulesTest {
           .resideOutsideOfPackage(ProjectCode.UI_PACKAGE)
           .should()
           .dependOnClassesThat()
-          .resideInAPackage("dev.projectf.core..")
+          .resideInAnyPackage("dev.projectf.core..", "dev.projectf.model..")
           .because(
-              "reach core through the View's ViewModel and let the composition root App wire core"
-                  + " into it; do not use core types in a View");
+              "reach core and model through the View's ViewModel and let the composition root App"
+                  + " wire them into it; do not use core or model types in a View");
 
   @ArchTest
   static final ArchRule ONLY_FX_UI_THREAD_CALLS_RUN_LATER =

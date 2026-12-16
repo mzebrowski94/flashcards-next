@@ -1,17 +1,18 @@
-package dev.projectf.core.model;
+package dev.projectf.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.projectf.core.config.ConfigBinder;
 import dev.projectf.core.config.ConfigException;
+import dev.projectf.core.model.ModelConfig;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
 
-final class ModelConfigTest {
+final class ModelsTest {
 
   @Test
   void theDefaultsConnectNoModel() throws ConfigException {
-    assertThat(Model.of(ConfigBinder.bind(ModelConfig.class, new Properties())).connected())
+    assertThat(Models.of(ConfigBinder.bind(ModelConfig.class, new Properties())).connected())
         .isFalse();
   }
 
@@ -20,6 +21,6 @@ final class ModelConfigTest {
     Properties overrides = new Properties();
     overrides.setProperty("model.provider", "mock");
 
-    assertThat(Model.of(ConfigBinder.bind(ModelConfig.class, overrides)).connected()).isTrue();
+    assertThat(Models.of(ConfigBinder.bind(ModelConfig.class, overrides)).connected()).isTrue();
   }
 }

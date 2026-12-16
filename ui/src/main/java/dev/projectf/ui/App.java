@@ -14,6 +14,7 @@ import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.library.LibraryScanner;
 import dev.projectf.core.model.Model;
 import dev.projectf.core.model.ModelConfig;
+import dev.projectf.model.Models;
 import dev.projectf.ui.fx.FxLibraryChooser;
 import dev.projectf.ui.fx.FxSystemColourScheme;
 import dev.projectf.ui.fx.FxUiThread;
@@ -101,7 +102,7 @@ public final class App extends Application {
     Model sessionModel = Model.none();
     String configProblem = "";
     try {
-      sessionModel = Model.of(ConfigBinder.bind(ModelConfig.class, config.load()));
+      sessionModel = Models.of(ConfigBinder.bind(ModelConfig.class, config.load()));
     } catch (ConfigException e) {
       configProblem = config.path() + ": " + e.getMessage();
     }

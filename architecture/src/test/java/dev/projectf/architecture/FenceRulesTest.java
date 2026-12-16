@@ -3,6 +3,7 @@ package dev.projectf.architecture;
 import static com.tngtech.archunit.base.DescribedPredicate.describe;
 import static com.tngtech.archunit.lang.conditions.ArchConditions.onlyHaveDependenciesWhere;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static dev.projectf.architecture.ProjectCode.MAIN_CODE;
 import static dev.projectf.architecture.ProjectCode.NOT_COMPOSITION_ROOT;
@@ -34,6 +35,18 @@ final class FenceRulesTest {
           .because(
               "depend on an interface (port) instead and let the composition root App wire in the"
                   + " class; do not make a class public to use it from another package");
+
+  @ArchTest
+  static final ArchRule ONLY_MODEL_REACHES_LANGCHAIN4J =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("dev.projectf.model")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("dev.langchain4j..")
+          .because(
+              "keep LangChain4j inside dev.projectf.model behind the Model port; do not pass or use"
+                  + " a LangChain4j type outside it");
 
   @ArchTest
   static final ArchRule NO_CYCLES_BETWEEN_PACKAGES =
