@@ -24,7 +24,7 @@ Every architectural decision for the real Model backend is made: the library, th
   - Tests: adapters run against a fake HTTP server on the JDK's `com.sun.net.httpserver` with recorded replies, so `verify` stays offline; a manual smoke test against a live Ollama and Claude stays out of `verify`.
   - A cloud Provider (Anthropic, OpenAI-compatible) gets one line on the Settings screen saying the Card's text leaves the machine; no separate consent.
   - Voice answer: with a real Provider, `5` or its button shows a toast saying the feature is not implemented yet. The Demo session (and `mock`) keep the simulated flow.
-- **Product language.** `GLOSSARY.md` has **Provider** and **Model connection** (2026-12-13).
+- **Product language.** `GLOSSARY.md` has **Provider** and **Model connection** (2026-12-13), and **API key** (2026-12-16).
 
 ## Decisions so far
 
@@ -36,6 +36,7 @@ Every architectural decision for the real Model backend is made: the library, th
 - [Library and adapter shape](issues/05-library-and-adapter-shape.md): LangChain4j 1.25 (`-open-ai`, `-anthropic`, low-level `ChatModel`) over our own HTTP code; one `Model` implementation over a per-Provider `ChatModel` factory, Ollama through `OpenAiChatModel`; it alone may catch `RuntimeException`; ADR 0002.
 - [Model module and its fence](issues/04-model-module-and-fence.md): module `model`, one package `dev.projectf.model`, `Models.of(ModelConfig)` moves there, only `App` reaches it, ViewModels get a `Function<ModelConfig, Model>`; `AiPanelViewModel` swaps its session Model and running requests finish on the old one; ADR 0003.
 - [Model connection configuration](issues/06-model-connection-configuration.md): `openai-compatible` binds to `OPENAI_COMPATIBLE`; default addresses on `Provider` in `core`, no default Model name; a blank name (or OpenAI-compatible address) is a configuration problem; `model.timeout=120s`; Settings rewrites the `model.*` lines in place and atomically through the binder's inverse, then swaps the Model; a failed write swaps nothing; ADR 0001 amended.
+- [Where the key lives](issues/07-where-the-key-lives.md): Windows Credential Manager through our own FFM adapter behind `CredentialStore` in `core.model` (over `secret-store`); entry `Flashcards/<provider>`; app-specific `FLASHCARDS_<PROVIDER>_API_KEY` as the fallback, a stored key wins; looked up when the Model is built; a missing Anthropic key is a configuration problem; no file fallback.
 
 ## Not yet specified
 
@@ -53,3 +54,4 @@ Every architectural decision for the real Model backend is made: the library, th
 - Prompts the user can edit.
 - Watching `config.properties` for changes while the app runs.
 - Writing AI results to disk, or any cache across app runs.
+- Storing an API key in the macOS Keychain or Linux Secret Service: those systems use the environment variable for now ([Where the key lives](issues/07-where-the-key-lives.md)). A native adapter there is a later effort behind the same port.

@@ -1,5 +1,5 @@
 Type: grilling
-Status: ready-for-human
+Status: resolved
 Blocked by: 03
 
 # Where the key lives
@@ -7,3 +7,19 @@ Blocked by: 03
 ## Question
 
 How an API key is stored and found, given that it is never in `config.properties`: pick the credential store library (or none) from [OS credential store from Java](03-os-credential-store.md), the entry name per Provider, the environment variable fallback per Provider and which wins when both exist, what the Settings screen shows for a stored key (masked, replace, delete), what happens where no credential store exists, and how tests fake the store. `AnthropicChatModel` and `AnthropicModelCatalog` throw `IllegalArgumentException` at `build()` on a blank key, so a missing Anthropic key must be caught before the `ChatModel` is built ([Library and adapter shape](05-library-and-adapter-shape.md)). The research leaves two questions first: which operating systems must store a key in the first release (Windows only makes our own FFM adapter small), and whether a young single-maintainer library is acceptable for the code that holds the key. A native route also adds `--enable-native-access=ALL-UNNAMED` to the run profile, the surefire `argLine` and the packaged launcher.
+
+## Answer
+
+Grilled with the human (2026-12-16); every recommendation accepted except the environment variable names, which are the app's own.
+
+- **Systems and code.** The first release stores a key on Windows only, in Windows Credential Manager, through our own small FFM adapter (`CredWriteW`, `CredReadW`, `CredDeleteW`, `CredFree`). This is over `photos.sluice:secret-store`: the code that holds the key does not depend on a 3-month-old library with one maintainer. macOS and Linux use the environment variable only. No ADR, because the port keeps the choice cheap to reverse.
+- **Entry name.** A generic credential named `Flashcards/<provider>` in the file's spelling (`Flashcards/anthropic`, `Flashcards/openai-compatible`): one key per Provider, whatever its address. Ollama has no key.
+- **Environment variable.** `FLASHCARDS_<PROVIDER>_API_KEY`, derived from the `Provider` constant: `FLASHCARDS_ANTHROPIC_API_KEY`, `FLASHCARDS_OPENAI_COMPATIBLE_API_KEY`. This is over `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`: a key set globally for other tools is never picked up, so a global OpenAI key is never sent to an arbitrary OpenAI-compatible address. A stored key wins; the variable is read only when no key is stored.
+- **When the key is looked up.** When the Model is built, in `Models.of`, which becomes an instance holding the store (as [Model module and its fence](04-model-module-and-fence.md) planned); not on every call. Only Settings changes a stored key, and it rebuilds the Model anyway.
+- **A missing key.** Anthropic with no stored key and no variable is a configuration problem on the existing path: at start a toast on Home names it ("No key for Anthropic: save one in Settings or set FLASHCARDS_ANTHROPIC_API_KEY"), and normal Sessions get `Model.none()`. This happens before `AnthropicChatModel.build()` can throw. Settings refuses Save for Anthropic without a key. For OpenAI-compatible the key is optional (LM Studio and llama.cpp need none): with no key it passes `null`, and a server that needs one answers 401.
+- **Settings ([Settings screen](11-settings-screen.md) owns the layout and wording).** A stored key is never shown in full: "Key stored (…ab12)", the last 4 characters, with Replace and Delete. With no stored key and the variable set: "Using FLASHCARDS_ANTHROPIC_API_KEY from the environment", and a key can still be stored, which then wins. Delete removes the entry, so the variable (if set) applies again. A typed key is written to the store on Save, after the `model.*` lines and before the Model swaps. A failed store write swaps nothing, like a failed file write. Ollama has no key field.
+- **No credential store** (macOS, Linux, or a Windows call that fails): the key field is disabled, with a line naming the variable to set. There is no fallback to a plain or "encrypted" file.
+- **Port and adapter.** `CredentialStore` in `core.model` (to avoid clashing with `java.security.KeyStore`): `available()`, `read(Provider)`, `save(Provider, String)`, `delete(Provider)`. The Windows FFM adapter lives in `ui`, beside `StateFile` and `ConfigFile`. The environment lookup is injected as a `Function<String, String>`, and `App` passes `System::getenv`.
+- **Tests.** An in-memory fake `CredentialStore` in `core`'s test-jar, and an injected environment, so tests never read the real store or environment. The exception is one adapter integration test in `ui`, `@EnabledOnOs(WINDOWS)`, that writes, reads and deletes a throwaway entry.
+- **Native access.** `--enable-native-access=ALL-UNNAMED` joins `--enable-native-access=javafx.graphics` in `ui/pom.xml`, in both the exec arguments and the surefire `argLine`. Nothing packages the app yet; whenever packaging exists, the packaged launcher needs the same flag (jpackage `--java-options` or `Enable-Native-Access: ALL-UNNAMED` in the manifest).
+- **Glossary.** **API key** added (2026-12-16).

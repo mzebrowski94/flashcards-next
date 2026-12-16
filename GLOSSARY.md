@@ -64,6 +64,9 @@ _Avoid_: backend, engine, vendor, API.
 **Model connection**: what the user sets to reach a Model: the Provider, its address, the Model's name and, where the Provider needs one, a key.
 _Avoid_: model config, AI settings, endpoint.
 
+**API key**: the secret a cloud Provider requires to answer the app's calls; kept by the system or in an environment variable, never in the configuration file.
+_Avoid_: token, password, secret.
+
 **Follow-up**: a question the user asks the Model about a Card, together with the Model's reply.
 _Avoid_: question, chat message, prompt.
 
