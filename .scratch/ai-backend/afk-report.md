@@ -19,3 +19,12 @@
 | 22-settings-reach-it-and-save | interrupted | - | 2.56 | 37 | usage limit (You've hit your 5-hour limit · resets 9:30pm (Europe/Warsaw)); resume with a rerun |
 | 23-settings-the-api-key | not started | - | - | - | usage limit; work it with a rerun |
 | 24-settings-model-list-and-test-connection | not started | - | - | - | usage limit; work it with a rerun |
+
+## 2026-12-16 22:52
+
+| Ticket | Outcome | Commit | Cost (USD) | Turns | Note |
+|---|---|---|---|---|---|
+| 22-settings-reach-it-and-save | done | a3c7e7c | 5.86 | 43 |  |
+| 21-writing-the-configuration | skipped | - | - | - | Status: resolved |
+| 23-settings-the-api-key | done | 7287996 | 1.98 | 33 |  |
+| 24-settings-model-list-and-test-connection | done | f4f0f63 | 3.40 | 65 |  |
