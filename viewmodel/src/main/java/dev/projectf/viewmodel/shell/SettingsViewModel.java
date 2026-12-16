@@ -3,7 +3,10 @@ package dev.projectf.viewmodel.shell;
 import dev.projectf.core.config.ConfigException;
 import dev.projectf.core.model.CredentialStore;
 import dev.projectf.core.model.Model;
+import dev.projectf.core.model.ModelCatalog;
 import dev.projectf.core.model.ModelConfig;
+import dev.projectf.core.model.ModelException;
+import dev.projectf.viewmodel.UiThread;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -13,6 +16,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.Executor;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -34,10 +41,13 @@ public final class SettingsViewModel {
 
   private static final String LEAVE_KEY = "Esc";
   private static final String SAVE_KEY = "Ctrl+S";
+  private static final String TEST_KEY = "Ctrl+T";
   private static final String TIMEOUT_KEY = "model.timeout";
   private static final String API_KEY = "apiKey";
   private static final int SHOWN_KEY_CHARACTERS = 4;
   private static final String OPENAI_COMPATIBLE_EXAMPLE = "http://localhost:1234/v1";
+  private static final ModelConfig NO_CONNECTION =
+      new ModelConfig(ModelConfig.Provider.NONE, "", "", Duration.ZERO);
   private static final Pattern WHOLE_SECONDS = Pattern.compile("\\d{1,9}");
 
   private final ShellViewModel shell;
@@ -47,6 +57,9 @@ public final class SettingsViewModel {
   private final CredentialStore keys;
   private final Function<String, @Nullable String> environment;
   private final Function<ModelConfig, Model> models;
+  private final BiFunction<ModelConfig, @Nullable String, ModelCatalog> catalogs;
+  private final UiThread uiThread;
+  private final Executor background;
   private final ObjectProperty<ModelConfig> saved;
   private final ObjectProperty<ModelConfig.Provider> provider =
       new SimpleObjectProperty<>(ModelConfig.Provider.NONE);
@@ -61,6 +74,10 @@ public final class SettingsViewModel {
   private final ObjectProperty<@Nullable Result> result = new SimpleObjectProperty<>();
   private final ObjectProperty<@Nullable Unread> unread = new SimpleObjectProperty<>();
   private final BooleanProperty leaving = new SimpleBooleanProperty();
+  private final ObjectProperty<Listing> listing = new SimpleObjectProperty<>(Listing.NOTHING);
+  private final ObjectProperty<@Nullable Listing> test = new SimpleObjectProperty<>();
+  private int listRequests;
+  private int testRequests;
 
   public SettingsViewModel(
       ShellViewModel shell,
@@ -70,6 +87,9 @@ public final class SettingsViewModel {
       CredentialStore keys,
       Function<String, @Nullable String> environment,
       Function<ModelConfig, Model> models,
+      BiFunction<ModelConfig, @Nullable String, ModelCatalog> catalogs,
+      UiThread uiThread,
+      Executor background,
       ModelConfig saved) {
     this.shell = shell;
     this.home = home;
@@ -78,6 +98,9 @@ public final class SettingsViewModel {
     this.keys = keys;
     this.environment = environment;
     this.models = models;
+    this.catalogs = catalogs;
+    this.uiThread = uiThread;
+    this.background = background;
     this.saved = new SimpleObjectProperty<>(saved);
     shell.declareBack(Screen.SETTINGS, this::leave);
     shell
@@ -85,6 +108,7 @@ public final class SettingsViewModel {
         .subscribe((left, shown) -> {
           if (shown == Screen.SETTINGS && left != Screen.SETTINGS) {
             reset();
+            reloadModels();
           }
         });
     reset();
@@ -93,7 +117,8 @@ public final class SettingsViewModel {
   public List<Shortcut> shortcuts() {
     return List.of(
         new Shortcut(List.of(LEAVE_KEY), "settings.leave", this::leave),
-        new Shortcut(List.of(SAVE_KEY), "settings.save", this::save));
+        new Shortcut(List.of(SAVE_KEY), "settings.save", this::save),
+        new Shortcut(List.of(TEST_KEY), "settings.test", this::testConnection));
   }
 
   public void warnUnreadFile(Path path, String problem) {
@@ -127,6 +152,68 @@ public final class SettingsViewModel {
     key.set("");
     replacing.set(false);
     refused.set(List.of());
+    test.set(null);
+    reloadModels();
+  }
+
+  public void reloadModels() {
+    int request = ++listRequests;
+    ModelConfig config = edited();
+    Optional<Listing> missing = missing(config);
+    if (missing.isPresent()) {
+      listing.set(missing.get());
+      return;
+    }
+    listing.set(Listing.LOADING);
+    ModelCatalog catalog = catalogs.apply(config, typedKey().orElse(null));
+    ask(
+        catalog,
+        names -> {
+          if (listRequests == request) {
+            listing.set(new Listing(Stage.LISTED, names, null, config));
+          }
+        },
+        failure -> {
+          if (listRequests == request) {
+            listing.set(new Listing(Stage.FAILED, List.of(), failure, config));
+          }
+        });
+  }
+
+  public void addressEntered() {
+    reloadModels();
+  }
+
+  public void keyLeft() {
+    if (typedKey().isPresent()) {
+      reloadModels();
+    }
+  }
+
+  public void testConnection() {
+    if (provider.get() == ModelConfig.Provider.NONE) {
+      return;
+    }
+    int request = ++testRequests;
+    ModelConfig config = edited();
+    Optional<Listing> missing = missing(config);
+    if (missing.isPresent()) {
+      test.set(missing.get());
+      return;
+    }
+    test.set(Listing.LOADING);
+    ask(
+        catalogs.apply(config, typedKey().orElse(null)),
+        names -> {
+          if (testRequests == request) {
+            test.set(new Listing(Stage.LISTED, names, null, config));
+          }
+        },
+        failure -> {
+          if (testRequests == request) {
+            test.set(new Listing(Stage.FAILED, List.of(), failure, config));
+          }
+        });
   }
 
   public void replaceKey() {
@@ -152,12 +239,7 @@ public final class SettingsViewModel {
   public void save() {
     leaving.set(false);
     Duration seconds = seconds(timeout.get());
-    ModelConfig config =
-        new ModelConfig(
-            provider.get(),
-            address.get().strip(),
-            name.get().strip(),
-            Objects.requireNonNullElse(seconds, saved.get().timeout()));
+    ModelConfig config = edited();
     List<String> refusedNow = new ArrayList<>(config.refusedKeys());
     if (seconds == null) {
       refusedNow.add(TIMEOUT_KEY);
@@ -313,6 +395,45 @@ public final class SettingsViewModel {
 
   public ObservableStringValue namePrompt() {
     return shell.text("settings.name.prompt");
+  }
+
+  public ObservableObjectValue<List<String>> modelNames() {
+    return Bindings.createObjectBinding(() -> listing.get().names(), listing);
+  }
+
+  public ObservableBooleanValue modelsLoading() {
+    return Bindings.createBooleanBinding(() -> listing.get().stage() == Stage.LOADING, listing);
+  }
+
+  public ObservableBooleanValue modelsFailed() {
+    return Bindings.createBooleanBinding(() -> listing.get().stage() == Stage.FAILED, listing);
+  }
+
+  public ObservableStringValue modelsCaption() {
+    return string(
+        () -> {
+          Listing shown = listing.get();
+          return switch (shown.stage()) {
+            case NOTHING -> "";
+            case LOADING -> shell.format("settings.models.loading");
+            case LISTED ->
+                shell.count(
+                    "settings.models.count",
+                    shown.names().size(),
+                    providerName(shown.connection().provider()));
+            case FAILED ->
+                shell.cause(Objects.requireNonNull(shown.failure()))
+                    + " "
+                    + shell.format("settings.models.byHand");
+            case NEEDS_KEY -> shell.format("settings.models.needKey");
+            case NEEDS_ADDRESS -> shell.format("settings.models.needAddress");
+          };
+        },
+        listing);
+  }
+
+  public ObservableStringValue reloadModelsText() {
+    return shell.text("settings.models.reload");
   }
 
   public ObservableStringValue nameRefusal() {
@@ -475,6 +596,67 @@ public final class SettingsViewModel {
     return SAVE_KEY;
   }
 
+  public ObservableStringValue testText() {
+    return shell.text("settings.test");
+  }
+
+  public String testKey() {
+    return TEST_KEY;
+  }
+
+  public ObservableBooleanValue testDisabled() {
+    return offShown();
+  }
+
+  public ObservableBooleanValue testShown() {
+    return test.isNotNull();
+  }
+
+  public ObservableBooleanValue testRunning() {
+    return Bindings.createBooleanBinding(() -> stageOf(test.get()) == Stage.LOADING, test);
+  }
+
+  public ObservableBooleanValue testPassed() {
+    return Bindings.createBooleanBinding(
+        () -> {
+          Listing shown = test.get();
+          return shown != null
+              && shown.stage() == Stage.LISTED
+              && (shown.connection().name().isEmpty() || hasName(shown));
+        },
+        test);
+  }
+
+  public ObservableStringValue testResult() {
+    return string(
+        () -> {
+          Listing shown = test.get();
+          if (shown == null) {
+            return "";
+          }
+          ModelConfig tested = shown.connection();
+          return switch (shown.stage()) {
+            case NOTHING -> "";
+            case LOADING -> shell.format("settings.test.running");
+            case LISTED -> {
+              String named = providerName(tested.provider());
+              if (tested.name().isEmpty()) {
+                yield shell.count("settings.test.count", shown.names().size(), named);
+              }
+              yield hasName(shown)
+                  ? shell.format("settings.test.there", named, tested.name())
+                  : shell.cause(
+                      new ModelException(
+                          tested.name(), ModelException.Reason.NO_SUCH_MODEL, tested));
+            }
+            case FAILED -> shell.cause(Objects.requireNonNull(shown.failure()));
+            case NEEDS_KEY -> shell.format("settings.models.needKey");
+            case NEEDS_ADDRESS -> shell.format("settings.models.needAddress");
+          };
+        },
+        test);
+  }
+
   public ObservableBooleanValue resultShown() {
     return result.isNotNull();
   }
@@ -544,6 +726,56 @@ public final class SettingsViewModel {
     refused.set(List.of());
     result.set(null);
     leaving.set(false);
+    test.set(null);
+    testRequests++;
+  }
+
+  private ModelConfig edited() {
+    return new ModelConfig(
+        provider.get(),
+        address.get().strip(),
+        name.get().strip(),
+        Objects.requireNonNullElse(seconds(timeout.get()), saved.get().timeout()));
+  }
+
+  private Optional<String> typedKey() {
+    return Optional.of(key.get().strip()).filter(typed -> !typed.isEmpty());
+  }
+
+  private Optional<Listing> missing(ModelConfig config) {
+    if (config.provider() == ModelConfig.Provider.NONE
+        || config.provider() == ModelConfig.Provider.MOCK) {
+      return Optional.of(Listing.NOTHING);
+    }
+    if (config.address().isEmpty()) {
+      return Optional.of(new Listing(Stage.NEEDS_ADDRESS, List.of(), null, config));
+    }
+    if (config.provider() == ModelConfig.Provider.ANTHROPIC
+        && typedKey().isEmpty()
+        && keyState(config.provider()) == KeyState.NONE) {
+      return Optional.of(new Listing(Stage.NEEDS_KEY, List.of(), null, config));
+    }
+    return Optional.empty();
+  }
+
+  private void ask(
+      ModelCatalog catalog, Consumer<List<String>> listed, Consumer<ModelException> failed) {
+    background.execute(() -> {
+      try {
+        List<String> names = List.copyOf(catalog.models());
+        uiThread.execute(() -> listed.accept(names));
+      } catch (ModelException failure) {
+        uiThread.execute(() -> failed.accept(failure));
+      }
+    });
+  }
+
+  private static boolean hasName(Listing shown) {
+    return shown.names().contains(shown.connection().name());
+  }
+
+  private static @Nullable Stage stageOf(@Nullable Listing shown) {
+    return shown == null ? null : shown.stage();
   }
 
   private void fill(ModelConfig config) {
@@ -700,6 +932,22 @@ public final class SettingsViewModel {
   }
 
   private record Result(boolean saved, Supplier<String> text) {}
+
+  private enum Stage {
+    NOTHING,
+    LOADING,
+    LISTED,
+    FAILED,
+    NEEDS_KEY,
+    NEEDS_ADDRESS
+  }
+
+  private record Listing(
+      Stage stage, List<String> names, @Nullable ModelException failure, ModelConfig connection) {
+
+    static final Listing NOTHING = new Listing(Stage.NOTHING, List.of(), null, NO_CONNECTION);
+    static final Listing LOADING = new Listing(Stage.LOADING, List.of(), null, NO_CONNECTION);
+  }
 
   private record Unread(Path path, String problem) {}
 }

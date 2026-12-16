@@ -3,7 +3,6 @@ package dev.projectf.viewmodel.shell;
 import dev.projectf.core.library.Card;
 import dev.projectf.core.model.FollowUp;
 import dev.projectf.core.model.Model;
-import dev.projectf.core.model.ModelConfig;
 import dev.projectf.core.model.ModelException;
 import dev.projectf.core.model.Recording;
 import dev.projectf.core.model.VoiceEvaluation;
@@ -776,26 +775,7 @@ public final class AiPanelViewModel {
   }
 
   private String cause(ModelException failure) {
-    return failure
-        .reason()
-        .flatMap(reason -> failure.connection().map(connection -> translated(reason, connection)))
-        .orElseGet(failure::detail);
-  }
-
-  private String translated(ModelException.Reason reason, ModelConfig connection) {
-    String key =
-        switch (reason) {
-          case NOT_REACHABLE -> "ai.cause.notReachable";
-          case KEY_REJECTED -> "ai.cause.keyRejected";
-          case NO_SUCH_MODEL -> "ai.cause.noSuchModel";
-          case TIMED_OUT -> "ai.cause.timedOut";
-        };
-    return shell.format(
-        key,
-        shell.providerName(connection.provider()),
-        connection.address(),
-        connection.name(),
-        String.valueOf(connection.timeout().toSeconds()));
+    return shell.cause(failure);
   }
 
   private ReadOnlyIntegerWrapper landingsOf(AiAction action) {

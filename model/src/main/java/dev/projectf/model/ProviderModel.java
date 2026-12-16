@@ -5,9 +5,11 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.exception.AuthenticationException;
+import dev.langchain4j.exception.HttpException;
 import dev.langchain4j.exception.ModelNotFoundException;
 import dev.langchain4j.exception.TimeoutException;
 import dev.langchain4j.exception.UnresolvedModelServerException;
+import dev.langchain4j.model.catalog.ModelDescription;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
@@ -16,6 +18,7 @@ import dev.langchain4j.model.output.FinishReason;
 import dev.projectf.core.library.Card;
 import dev.projectf.core.model.FollowUp;
 import dev.projectf.core.model.Model;
+import dev.projectf.core.model.ModelCatalog;
 import dev.projectf.core.model.ModelConfig;
 import dev.projectf.core.model.ModelException;
 import dev.projectf.core.model.ModelException.Reason;
@@ -44,6 +47,8 @@ final class ProviderModel implements Model {
   private static final int MNEMONIC_TOKENS = 256;
   private static final int FOLLOW_UP_TOKENS = 1024;
   private static final int TRANSLATE_TOKENS = 4096;
+  private static final int UNAUTHORIZED = 401;
+  private static final int FORBIDDEN = 403;
   private static final String CUT = "\n\n…";
 
   private final ChatModel chatModel;
@@ -105,7 +110,7 @@ final class ProviderModel implements Model {
           chatModel.chat(
               ChatRequest.builder().messages(messages).maxOutputTokens(maxOutputTokens).build());
     } catch (RuntimeException e) {
-      throw failure(e);
+      throw failure(e, connection);
     }
     String text = response.aiMessage().text();
     boolean cut = response.finishReason() == FinishReason.LENGTH;
@@ -118,7 +123,18 @@ final class ProviderModel implements Model {
     return cut ? text + CUT : text;
   }
 
-  private ModelException failure(RuntimeException e) {
+  static ModelCatalog catalog(
+      dev.langchain4j.model.catalog.ModelCatalog catalog, ModelConfig connection) {
+    return () -> {
+      try {
+        return catalog.listModels().stream().map(ModelDescription::name).toList();
+      } catch (RuntimeException e) {
+        throw failure(e, connection);
+      }
+    };
+  }
+
+  private static ModelException failure(RuntimeException e, ModelConfig connection) {
     if (Thread.currentThread().isInterrupted()) {
       return new ModelException("Cancelled: " + detail(e));
     }
@@ -140,6 +156,9 @@ final class ProviderModel implements Model {
   private static @Nullable Reason reasonOf(Throwable cause) {
     return switch (cause) {
       case AuthenticationException any -> Reason.KEY_REJECTED;
+      case HttpException http
+          when http.statusCode() == UNAUTHORIZED || http.statusCode() == FORBIDDEN ->
+          Reason.KEY_REJECTED;
       case ModelNotFoundException any -> Reason.NO_SUCH_MODEL;
       case HttpConnectTimeoutException any -> Reason.NOT_REACHABLE;
       case TimeoutException any -> Reason.TIMED_OUT;

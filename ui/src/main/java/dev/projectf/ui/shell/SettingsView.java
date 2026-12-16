@@ -13,10 +13,13 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -34,6 +37,7 @@ public final class SettingsView {
   private static final double LIST_WIDTH = 340;
   private static final double LIST_MIN_WIDTH = 300;
   private static final double TIMEOUT_WIDTH = 90;
+  private static final double SPINNER_SIZE = 16;
   private static final PseudoClass CHOSEN = PseudoClass.getPseudoClass("chosen");
   private static final PseudoClass SAVED = PseudoClass.getPseudoClass("saved");
 
@@ -151,10 +155,34 @@ public final class SettingsView {
     address.setId("settings-address");
     address.textProperty().bindBidirectional(viewModel.addressProperty());
     address.promptTextProperty().bind(viewModel.addressPrompt());
-    TextField name = new TextField();
+    address.setOnAction(event -> viewModel.addressEntered());
+    FieldLeft.on(address, viewModel::addressEntered);
+    ComboBox<String> name = new ComboBox<>();
     name.setId("settings-name");
-    name.textProperty().bindBidirectional(viewModel.nameProperty());
+    name.setEditable(true);
+    name.setMaxWidth(Double.MAX_VALUE);
+    name.getEditor().textProperty().bindBidirectional(viewModel.nameProperty());
     name.promptTextProperty().bind(viewModel.namePrompt());
+    ComboItems.show(name, viewModel.modelNames());
+    HBox.setHgrow(name, Priority.ALWAYS);
+    Button reload = new Button(null, icon(Material2OutlinedMZ.REFRESH, "icon-20"));
+    reload.setId("settings-reload");
+    reload.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT);
+    Tooltip reloadTip = new Tooltip();
+    reloadTip.textProperty().bind(viewModel.reloadModelsText());
+    reload.setTooltip(reloadTip);
+    reload.setOnAction(event -> viewModel.reloadModels());
+    HBox nameRow = new HBox(8, name, reload);
+    nameRow.setAlignment(Pos.CENTER_LEFT);
+    ProgressIndicator loading = spinner();
+    shown(loading, viewModel.modelsLoading());
+    FontIcon listFailed = icon(Material2OutlinedAL.ERROR_OUTLINE, "icon-18", "icon-warning");
+    shown(listFailed, viewModel.modelsFailed());
+    Label listCaption = label(viewModel.modelsCaption(), "caption");
+    listCaption.setWrapText(true);
+    HBox nameCaption = new HBox(6, loading, listFailed, listCaption);
+    nameCaption.setAlignment(Pos.CENTER_LEFT);
+    shown(nameCaption, Bindings.isNotEmpty(viewModel.modelsCaption()));
     TextField timeout = new TextField();
     timeout.setId("settings-timeout");
     timeout.setPrefWidth(TIMEOUT_WIDTH);
@@ -171,7 +199,12 @@ public final class SettingsView {
                 viewModel.addressCaption(),
                 viewModel.addressRefusal(),
                 address),
-            field(viewModel.nameLabel(), name, null, viewModel.nameRefusal(), name),
+            field(
+                viewModel.nameLabel(),
+                new VBox(6, nameRow, nameCaption),
+                null,
+                viewModel.nameRefusal(),
+                name),
             field(
                 viewModel.timeoutLabel(),
                 timeoutRow,
@@ -216,6 +249,7 @@ public final class SettingsView {
     key.textProperty().bindBidirectional(viewModel.keyProperty());
     key.promptTextProperty().bind(viewModel.keyPrompt());
     key.setDisable(!viewModel.keyFieldEnabled());
+    FieldLeft.on(key, viewModel::keyLeft);
     HBox.setHgrow(key, Priority.ALWAYS);
     Button keep = new Button();
     keep.textProperty().bind(viewModel.keepStoredKeyText());
@@ -292,7 +326,18 @@ public final class SettingsView {
     save.setOnAction(event -> viewModel.save());
     Region spacer = new Region();
     HBox.setHgrow(spacer, Priority.ALWAYS);
-    HBox actions = new HBox(spacer, save);
+    HBox testGraphic =
+        new HBox(
+            10,
+            icon(Material2OutlinedMZ.NETWORK_CHECK, "icon-20"),
+            label(viewModel.testText(), "settings-test-label"),
+            new KeyBadge(viewModel.testKey()));
+    testGraphic.setAlignment(Pos.CENTER);
+    Button test = new Button(null, testGraphic);
+    test.setId("settings-test");
+    test.disableProperty().bind(viewModel.testDisabled());
+    test.setOnAction(event -> viewModel.testConnection());
+    HBox actions = new HBox(test, spacer, save);
     actions.setAlignment(Pos.CENTER_RIGHT);
     shown(actions, Bindings.not(viewModel.leaveQuestionShown()));
 
@@ -317,9 +362,29 @@ public final class SettingsView {
     question.setAlignment(Pos.CENTER_LEFT);
     shown(question, viewModel.leaveQuestionShown());
 
-    VBox footer = new VBox(12, resultBox, actions, question);
+    ProgressIndicator testing = spinner();
+    shown(testing, viewModel.testRunning());
+    FontIcon passed = icon(Material2OutlinedAL.CHECK_CIRCLE_OUTLINE, "icon-18", "icon-success");
+    shown(passed, viewModel.testPassed());
+    FontIcon failed = icon(Material2OutlinedAL.ERROR_OUTLINE, "icon-18", "icon-danger");
+    shown(failed, Bindings.not(Bindings.or(viewModel.testRunning(), viewModel.testPassed())));
+    Label testText = label(viewModel.testResult(), "settings-test-text");
+    testText.setWrapText(true);
+    HBox testLine = new HBox(8, testing, passed, failed, testText);
+    testLine.setId("settings-test-result");
+    testLine.setAlignment(Pos.CENTER_LEFT);
+    shown(testLine, viewModel.testShown());
+
+    VBox footer = new VBox(12, testLine, resultBox, actions, question);
     footer.getStyleClass().add("settings-footer");
     return footer;
+  }
+
+  private static ProgressIndicator spinner() {
+    ProgressIndicator spinner = new ProgressIndicator();
+    spinner.setPrefSize(SPINNER_SIZE, SPINNER_SIZE);
+    spinner.setMaxSize(SPINNER_SIZE, SPINNER_SIZE);
+    return spinner;
   }
 
   private static Ikon providerIcon(String key) {

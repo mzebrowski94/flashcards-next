@@ -3,7 +3,10 @@ package dev.projectf.model;
 import dev.projectf.core.model.CredentialStore;
 import dev.projectf.core.model.MissingKeyException;
 import dev.projectf.core.model.Model;
+import dev.projectf.core.model.ModelCatalog;
 import dev.projectf.core.model.ModelConfig;
+import dev.projectf.core.model.ModelException;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -35,6 +38,29 @@ public final class Models {
                   config, key(ModelConfig.Provider.OPENAI_COMPATIBLE).orElse(null)),
               config);
       case MOCK -> Model.mock();
+    };
+  }
+
+  public ModelCatalog catalog(ModelConfig config, @Nullable String typedKey) {
+    Optional<String> key =
+        Optional.ofNullable(typedKey)
+            .filter(typed -> !typed.isBlank())
+            .or(() -> key(config.provider()));
+    return switch (config.provider()) {
+      case NONE, MOCK -> List::of;
+      case OLLAMA -> ProviderModel.catalog(ChatModels.openAiCatalog(config, null), config);
+      case OPENAI_COMPATIBLE ->
+          ProviderModel.catalog(ChatModels.openAiCatalog(config, key.orElse(null)), config);
+      case ANTHROPIC ->
+          key.map(found ->
+                  ProviderModel.catalog(ChatModels.anthropicCatalog(config, found), config))
+              .orElseGet(() ->
+                  () -> {
+                    throw new ModelException(
+                        "No key stored and "
+                            + ModelConfig.Provider.ANTHROPIC.keyVariable()
+                            + " is not set");
+                  });
     };
   }
 

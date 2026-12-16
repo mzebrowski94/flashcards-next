@@ -79,6 +79,131 @@ final class SettingsViewModelTest {
   private final List<String> events = new ArrayList<>();
   private final Map<String, String> environment = new HashMap<>();
   private final Keys keys = new Keys(events);
+  private final List<Runnable> lists = new ArrayList<>();
+  private final List<String> asked = new ArrayList<>();
+  private List<String> served = List.of("qwen3.5:9b", "gemma4:26b");
+  private @Nullable ModelException listFailure;
+
+  @Test
+  void theModelCaptionShowsEachStateOfTheList() {
+    SettingsViewModel settings = settings(OLLAMA);
+    List<Caption> shown = new ArrayList<>();
+    shell.openSettings();
+    shown.add(caption(settings));
+    runLists();
+    shown.add(caption(settings));
+    served = List.of("a", "b", "c");
+    shell.selectLanguage(Language.POLISH);
+    settings.reloadModels();
+    runLists();
+    shown.add(caption(settings));
+    shell.selectLanguage(Language.ENGLISH);
+    listFailure =
+        new ModelException(
+            "Connection refused",
+            ModelException.Reason.NOT_REACHABLE,
+            new ModelConfig(ModelConfig.Provider.OLLAMA, "", "qwen3.5:9b", Duration.ofMinutes(2)));
+    settings.reloadModels();
+    runLists();
+    shown.add(caption(settings));
+    settings.choose(ModelConfig.Provider.ANTHROPIC);
+    shown.add(caption(settings));
+    settings.choose(ModelConfig.Provider.OPENAI_COMPATIBLE);
+    shown.add(caption(settings));
+
+    assertThat(shown)
+        .extracting(Caption::loading, Caption::failed, Caption::text, Caption::names)
+        .containsExactly(
+            tuple(true, false, "Loading the Models…", List.of()),
+            tuple(false, false, "2 Models on Ollama", List.of("qwen3.5:9b", "gemma4:26b")),
+            tuple(false, false, "3 Modele w Ollama", List.of("a", "b", "c")),
+            tuple(
+                false,
+                true,
+                "Ollama is not reachable at http://localhost:11434/v1."
+                    + " Type the Model's name by hand.",
+                List.of()),
+            tuple(false, false, "Enter the API key to list the Models.", List.of()),
+            tuple(false, false, "Enter the address to list the server's Models.", List.of()));
+  }
+
+  @Test
+  void aReplyToAnOlderListRequestIsDropped() {
+    SettingsViewModel settings = settings(OLLAMA);
+    shell.openSettings();
+    served = List.of("newer");
+    settings.reloadModels();
+    lists.get(1).run();
+    lists.get(0).run();
+
+    assertThat(List.of(caption(settings)))
+        .extracting(Caption::text, Caption::names)
+        .containsExactly(tuple("1 Model on Ollama", List.of("newer")));
+  }
+
+  @Test
+  void theListIsAskedForOnEachTrigger() {
+    keys.keys.put(ModelConfig.Provider.ANTHROPIC, "sk-ant-stored-ab12");
+    SettingsViewModel settings = settings(OLLAMA);
+    shell.openSettings();
+    settings.choose(ModelConfig.Provider.OPENAI_COMPATIBLE);
+    settings.addressProperty().set("http://localhost:1234/v1");
+    settings.addressEntered();
+    settings.keyLeft();
+    settings.keyProperty().set("lm-typed");
+    settings.keyLeft();
+    settings.choose(ModelConfig.Provider.ANTHROPIC);
+    settings.reloadModels();
+
+    assertThat(asked)
+        .containsExactly(
+            "OLLAMA http://localhost:11434/v1 -",
+            "OPENAI_COMPATIBLE http://localhost:1234/v1 -",
+            "OPENAI_COMPATIBLE http://localhost:1234/v1 lm-typed",
+            "ANTHROPIC https://api.anthropic.com/v1/ -",
+            "ANTHROPIC https://api.anthropic.com/v1/ -");
+  }
+
+  @Test
+  void theConnectionTestShowsEachResult() {
+    keys.keys.put(ModelConfig.Provider.ANTHROPIC, "sk-ant-wrong");
+    SettingsViewModel settings = settings(OLLAMA);
+    shell.openSettings();
+    runLists();
+    List<TestLine> shown = new ArrayList<>();
+    shell.press("Ctrl+T", true);
+    shown.add(testLine(settings));
+    runLists();
+    shown.add(testLine(settings));
+    settings.nameProperty().set("");
+    settings.testConnection();
+    runLists();
+    shown.add(testLine(settings));
+    settings.nameProperty().set("llama3");
+    settings.testConnection();
+    runLists();
+    shown.add(testLine(settings));
+    settings.choose(ModelConfig.Provider.ANTHROPIC);
+    runLists();
+    listFailure = new ModelException("401", ModelException.Reason.KEY_REJECTED, ANTHROPIC);
+    settings.testConnection();
+    runLists();
+    shown.add(testLine(settings));
+    settings.choose(ModelConfig.Provider.NONE);
+    settings.testConnection();
+    shown.add(testLine(settings));
+
+    assertThat(shown)
+        .extracting(
+            TestLine::shown, TestLine::running, TestLine::passed, TestLine::text, TestLine::off)
+        .containsExactly(
+            tuple(true, true, false, "Testing…", false),
+            tuple(true, false, true, "Connected to Ollama: qwen3.5:9b is there.", false),
+            tuple(true, false, true, "Connected to Ollama: 2 Models.", false),
+            tuple(true, false, false, "Ollama has no Model named llama3.", false),
+            tuple(true, false, false, "Anthropic rejected the API key.", false),
+            tuple(false, false, false, "", true));
+  }
 
   @Test
   void theListAndTheKeyFieldShowEachKeyStateAndTheCloudLine() {
@@ -517,7 +642,7 @@ final class SettingsViewModelTest {
     assertThat(labels).containsExactly("Save", "Save and use Anthropic", "Save");
     assertThat(shell.overlayHints().getValue())
         .extracting(ShortcutHint::label)
-        .contains("Open Settings", "Leave Settings", "Save");
+        .contains("Open Settings", "Leave Settings", "Save", "Test connection");
   }
 
   private SettingsViewModel settings(ModelConfig saved) {
@@ -540,10 +665,52 @@ final class SettingsViewModelTest {
               events.add("swap " + config.name());
               return models.apply(config);
             },
+            (config, typed) -> {
+              asked.add(
+                  config.provider() + " " + config.address() + " " + (typed == null ? "-" : typed));
+              List<String> names = served;
+              ModelException failure = listFailure;
+              return () -> {
+                if (failure != null) {
+                  throw failure;
+                }
+                return names;
+              };
+            },
+            Runnable::run,
+            lists::add,
             saved);
     shell.declareShortcuts(Screen.SETTINGS, settings.shortcuts());
     return settings;
   }
+
+  private void runLists() {
+    List<Runnable> queued = List.copyOf(lists);
+    lists.clear();
+    queued.forEach(Runnable::run);
+  }
+
+  private static Caption caption(SettingsViewModel settings) {
+    return new Caption(
+        settings.modelsLoading().get(),
+        settings.modelsFailed().get(),
+        settings.modelsCaption().get(),
+        settings.modelNames().get());
+  }
+
+  private static TestLine testLine(SettingsViewModel settings) {
+    return new TestLine(
+        settings.testShown().get(),
+        settings.testRunning().get(),
+        settings.testPassed().get(),
+        settings.testResult().get(),
+        settings.testDisabled().get());
+  }
+
+  private record Caption(boolean loading, boolean failed, String text, List<String> names) {}
+
+  private record TestLine(
+      boolean shown, boolean running, boolean passed, String text, boolean off) {}
 
   private void startSession() {
     shell.open(Screen.SESSION_SETUP);

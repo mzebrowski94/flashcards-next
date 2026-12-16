@@ -183,6 +183,9 @@ public final class App extends Application {
                 return Model.none();
               }
             },
+            models::catalog,
+            uiThread,
+            background,
             modelConfig);
     if (!unreadProblem.isEmpty()) {
       settings.warnUnreadFile(config.path(), unreadProblem);

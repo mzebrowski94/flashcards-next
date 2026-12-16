@@ -76,6 +76,9 @@ _Avoid_: error code, error type.
 **Settings**: the screen where the user sets the Model connection; Save writes it and swaps the Model without a restart.
 _Avoid_: preferences, options, configuration screen.
 
+**Model list**: the names of the Models a Provider offers, asked for on Settings without spending tokens; Test connection asks for it and looks for the Model's name in it. `ModelCatalog` in code.
+_Avoid_: catalog, model registry, available models.
+
 **Follow-up**: a question the user asks the Model about a Card, together with the Model's reply.
 _Avoid_: question, chat message, prompt.
 

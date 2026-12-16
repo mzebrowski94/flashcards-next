@@ -11,6 +11,7 @@ import dev.projectf.core.model.FakeCredentialStore;
 import dev.projectf.core.model.FollowUp;
 import dev.projectf.core.model.MissingKeyException;
 import dev.projectf.core.model.Model;
+import dev.projectf.core.model.ModelCatalog;
 import dev.projectf.core.model.ModelConfig;
 import dev.projectf.core.model.ModelException;
 import dev.projectf.core.model.ModelException.Reason;
@@ -62,6 +63,20 @@ final class ProviderModelTest {
       "stop_sequence":null,"usage":{"input_tokens":120,"output_tokens":40}}\
       """;
 
+  private static final String OPENAI_MODELS =
+      """
+      {"object":"list","data":[\
+      {"id":"qwen3.5:9b","object":"model","created":1765900000,"owned_by":"library"},\
+      {"id":"gemma4:26b","object":"model","created":1765900000,"owned_by":"library"}]}\
+      """;
+
+  private static final String ANTHROPIC_MODELS =
+      """
+      {"data":[{"type":"model","id":"claude-sonnet-5-5","display_name":"Claude Sonnet 5.5",\
+      "created_at":"2026-09-01T00:00:00Z"}],"has_more":false,\
+      "first_id":"claude-sonnet-5-5","last_id":"claude-sonnet-5-5"}\
+      """;
+
   private final List<String> requests = new CopyOnWriteArrayList<>();
   private final List<KeySent> keysSent = new CopyOnWriteArrayList<>();
   private final FakeCredentialStore keys = new FakeCredentialStore();
@@ -78,6 +93,7 @@ final class ProviderModelTest {
     server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
     server.createContext("/v1/chat/completions", this::answer);
     server.createContext("/v1/messages", this::answer);
+    server.createContext("/v1/models", this::answer);
     server.start();
   }
 
@@ -327,6 +343,52 @@ final class ProviderModelTest {
     assertThat(model(ModelConfig.Provider.OLLAMA).evaluatesVoiceAnswers()).isFalse();
   }
 
+  @Test
+  void bothCatalogsListTheModelNamesWithTheTypedKey() throws ModelException {
+    List<String> ollama = catalog(ModelConfig.Provider.OLLAMA, port(), null).models();
+    List<String> anthropic = catalog(ModelConfig.Provider.ANTHROPIC, port(), "sk-typed").models();
+
+    assertThat(List.of(ollama, anthropic))
+        .containsExactly(List.of("qwen3.5:9b", "gemma4:26b"), List.of("claude-sonnet-5-5"));
+    assertThat(keysSent)
+        .extracting(KeySent::apiKey)
+        .containsExactly(Optional.empty(), Optional.of("sk-typed"));
+  }
+
+  @Test
+  void aCatalogMapsARejectedKeyAndARefusedConnectionToTheirReasons() throws IOException {
+    int closed;
+    try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+      closed = socket.getLocalPort();
+    }
+    ModelException refused = catalogFailure(catalog(ModelConfig.Provider.OLLAMA, closed, null));
+    status = 401;
+    errorBody = "{\"error\":{\"message\":\"Incorrect API key provided\"}}";
+    ModelException rejected =
+        catalogFailure(catalog(ModelConfig.Provider.OPENAI_COMPATIBLE, port(), "sk-wrong"));
+
+    assertThat(List.of(refused, rejected))
+        .extracting(ModelException::reason)
+        .containsExactly(Optional.of(Reason.NOT_REACHABLE), Optional.of(Reason.KEY_REJECTED));
+  }
+
+  private ModelCatalog catalog(ModelConfig.Provider provider, int port, @Nullable String typed) {
+    return new Models(keys, environment::get)
+        .catalog(
+            new ModelConfig(
+                provider, "http://localhost:" + port + "/v1", "", Duration.ofSeconds(5)),
+            typed);
+  }
+
+  private static ModelException catalogFailure(ModelCatalog catalog) {
+    try {
+      catalog.models();
+    } catch (ModelException e) {
+      return e;
+    }
+    throw new AssertionError("The list did not fail");
+  }
+
   private Model model(ModelConfig.Provider provider) {
     return model(provider, port(), Duration.ofSeconds(5));
   }
@@ -366,10 +428,15 @@ final class ProviderModelTest {
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
     }
-    String success =
-        exchange.getRequestURI().getPath().endsWith("/messages")
-            ? ANTHROPIC_REPLY
-            : OLLAMA_REPLY.replace("FINISH", finishReason);
+    String path = exchange.getRequestURI().getPath();
+    String success;
+    if (path.endsWith("/models")) {
+      success = sent.containsKey("x-api-key") ? ANTHROPIC_MODELS : OPENAI_MODELS;
+    } else if (path.endsWith("/messages")) {
+      success = ANTHROPIC_REPLY;
+    } else {
+      success = OLLAMA_REPLY.replace("FINISH", finishReason);
+    }
     String reply = status == 200 ? success : SERVER_ERROR;
     byte[] body = (errorBody == null ? reply : errorBody).getBytes(StandardCharsets.UTF_8);
     exchange.getResponseHeaders().add("Content-Type", "application/json");

@@ -1,8 +1,11 @@
 package dev.projectf.model;
 
 import dev.langchain4j.model.anthropic.AnthropicChatModel;
+import dev.langchain4j.model.anthropic.AnthropicModelCatalog;
+import dev.langchain4j.model.catalog.ModelCatalog;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
+import dev.langchain4j.model.openai.OpenAiModelCatalog;
 import dev.projectf.core.model.ModelConfig;
 import org.jspecify.annotations.Nullable;
 
@@ -25,6 +28,23 @@ final class ChatModels {
         .modelName(config.name())
         .timeout(config.timeout())
         .maxRetries(0)
+        .build();
+  }
+
+  static ModelCatalog openAiCatalog(ModelConfig config, @Nullable String key) {
+    return OpenAiModelCatalog.builder()
+        .baseUrl(config.address())
+        .apiKey(key)
+        .connectTimeout(config.timeout())
+        .readTimeout(config.timeout())
+        .build();
+  }
+
+  static ModelCatalog anthropicCatalog(ModelConfig config, String key) {
+    return AnthropicModelCatalog.builder()
+        .baseUrl(config.address())
+        .apiKey(key)
+        .timeout(config.timeout())
         .build();
   }
 

@@ -1,6 +1,7 @@
 package dev.projectf.viewmodel.shell;
 
 import dev.projectf.core.model.ModelConfig;
+import dev.projectf.core.model.ModelException;
 import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -366,7 +367,33 @@ public final class ShellViewModel {
         });
   }
 
-  String count(String key, int count) {
-    return format(key + "." + language.get().pluralForm(count), count);
+  String count(String key, int count, Object... more) {
+    Object[] arguments = new Object[more.length + 1];
+    arguments[0] = count;
+    System.arraycopy(more, 0, arguments, 1, more.length);
+    return format(key + "." + language.get().pluralForm(count), arguments);
+  }
+
+  String cause(ModelException failure) {
+    return failure
+        .reason()
+        .flatMap(reason -> failure.connection().map(connection -> translated(reason, connection)))
+        .orElseGet(failure::detail);
+  }
+
+  private String translated(ModelException.Reason reason, ModelConfig connection) {
+    String key =
+        switch (reason) {
+          case NOT_REACHABLE -> "ai.cause.notReachable";
+          case KEY_REJECTED -> "ai.cause.keyRejected";
+          case NO_SUCH_MODEL -> "ai.cause.noSuchModel";
+          case TIMED_OUT -> "ai.cause.timedOut";
+        };
+    return format(
+        key,
+        providerName(connection.provider()),
+        connection.address(),
+        connection.name(),
+        String.valueOf(connection.timeout().toSeconds()));
   }
 }
