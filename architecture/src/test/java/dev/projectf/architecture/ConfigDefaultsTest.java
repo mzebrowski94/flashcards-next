@@ -45,6 +45,32 @@ final class ConfigDefaultsTest {
   }
 
   @Test
+  void everyConfigRecordBindsBackFromWhatTheInverseWrites() throws ConfigException {
+    List<Class<? extends Record>> records = configRecords();
+    List<String> problems = new ArrayList<>();
+    for (Class<? extends Record> type : records) {
+      Record config = ConfigBinder.bind(type, new Properties());
+      Properties written = new Properties();
+      written.putAll(ConfigBinder.properties(config));
+      Record bound = ConfigBinder.bind(type, written);
+      if (!bound.equals(config)) {
+        problems.add(
+            type.getName()
+                + ": "
+                + config
+                + " was written as "
+                + written
+                + " and bound as "
+                + bound
+                + "; make ConfigBinder.properties spell each value as ConfigBinder.bind reads it");
+      }
+    }
+
+    assertThat(records).extracting(Class::getSimpleName).contains("ModelConfig");
+    assertThat(problems).withFailMessage("%s", String.join("\n", problems)).isEmpty();
+  }
+
+  @Test
   void everyConfigDefaultFileBelongsToAConfigRecord() throws IOException {
     Set<String> records =
         configRecords().stream().map(Class::getName).collect(Collectors.toUnmodifiableSet());

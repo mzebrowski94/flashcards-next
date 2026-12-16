@@ -68,6 +68,29 @@ final class ConfigBinderTest {
   }
 
   @Test
+  void theInverseWritesEveryComponentAsTheFileSpellsIt() throws ConfigException {
+    assertThat(ConfigBinder.properties(new SampleConfig(Colour.DARK_BLUE, "")).entrySet())
+        .extracting(line -> line.getKey() + "=" + line.getValue())
+        .containsExactly("sample.colour=dark-blue", "sample.label=");
+  }
+
+  @Test
+  void aHyphenatedEnumAndAnUntrimmedTextBindBackToTheSameRecord() throws ConfigException {
+    SampleConfig config = new SampleConfig(Colour.DARK_BLUE, " two  words ");
+    Properties written = new Properties();
+    written.putAll(ConfigBinder.properties(config));
+
+    assertThat(ConfigBinder.bind(SampleConfig.class, written, DEFAULTS)).isEqualTo(config);
+  }
+
+  @Test
+  void theInverseRefusesADurationThatIsNotWholeSeconds() {
+    assertThatThrownBy(() -> ConfigBinder.properties(new WaitConfig(Duration.ofMillis(1500))))
+        .isInstanceOf(ConfigException.class)
+        .hasMessage("wait.timeout is PT1.5S; expected whole seconds above zero, such as 120s");
+  }
+
+  @Test
   void noOverridesGiveTheDefaults() throws ConfigException {
     assertThat(ConfigBinder.bind(SampleConfig.class, new Properties(), DEFAULTS))
         .isEqualTo(new SampleConfig(Colour.RED, "plain"));

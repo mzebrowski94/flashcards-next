@@ -8,13 +8,16 @@ import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.SequencedMap;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 public final class ConfigBinder {
 
@@ -69,6 +72,24 @@ public final class ConfigBinder {
     }
   }
 
+  public static SequencedMap<String, String> properties(Record config) throws ConfigException {
+    Class<?> type = config.getClass();
+    String prefix = prefix(type);
+    SequencedMap<String, String> lines = new LinkedHashMap<>();
+    for (RecordComponent component : Objects.requireNonNull(type.getRecordComponents())) {
+      String key = prefix + "." + component.getName();
+      Object value;
+      try {
+        value = component.getAccessor().invoke(config);
+      } catch (ReflectiveOperationException e) {
+        throw new ConfigException(
+            "Cannot read " + key + " from " + type.getSimpleName() + ": " + e);
+      }
+      lines.put(key, text(key, value));
+    }
+    return lines;
+  }
+
   private static String prefix(Class<?> type) throws ConfigException {
     String name = type.getSimpleName();
     if (!name.endsWith(SUFFIX) || name.length() == SUFFIX.length()) {
@@ -111,6 +132,24 @@ public final class ConfigBinder {
             + Arrays.stream(constants)
                 .map(constant -> spelling((Enum<?>) constant))
                 .collect(Collectors.joining(", ")));
+  }
+
+  private static String text(String key, @Nullable Object value) throws ConfigException {
+    if (value instanceof String text) {
+      return text;
+    }
+    if (value instanceof Enum<?> constant) {
+      return spelling(constant);
+    }
+    if (value instanceof Duration duration) {
+      if (duration.isPositive() && duration.toNanosPart() == 0) {
+        return duration.toSeconds() + "s";
+      }
+      throw new ConfigException(
+          key + " is " + duration + "; expected whole seconds above zero, such as 120s");
+    }
+    throw new ConfigException(
+        key + " is " + value + "; the binder writes only String, enums and Duration");
   }
 
   private static Duration duration(String key, String text) throws ConfigException {
