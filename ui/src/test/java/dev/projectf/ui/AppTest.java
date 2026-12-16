@@ -81,6 +81,34 @@ final class AppTest {
   }
 
   @Test
+  void aStartWithOllamaAndABlankModelNameShowsTheToastOnHome(FxRobot robot)
+      throws IOException, InterruptedException, ExecutionException, TimeoutException {
+    Path directory = Files.createDirectories(stateDirectory.resolve("ollama"));
+    Path config = directory.resolve("config.properties");
+    Files.writeString(config, "model.provider=ollama\nmodel.name=\n");
+    Stage stage =
+        WaitForAsyncUtils.asyncFx(
+                () -> {
+                  Stage started = new Stage();
+                  new App(
+                          new StateFile(directory.resolve("state.properties")),
+                          new ConfigFile(config))
+                      .start(started);
+                  return started;
+                })
+            .get(5, TimeUnit.SECONDS);
+    Node home = stage.getScene().getRoot();
+    boolean shown = robot.from(home).lookup("#model-config-toast").query().isVisible();
+    String problem =
+        robot.from(home).lookup("#model-config-problem").queryAs(Label.class).getText();
+    robot.interact(stage::close);
+
+    assertThat(shown).isTrue();
+    assertThat(problem)
+        .isEqualTo(config + ": model.name is blank; the Provider needs the name of a Model");
+  }
+
+  @Test
   void clickingAFlagSwitchesTheLanguageLive(FxRobot robot) {
     Label appName = robot.lookup("#app-name").queryAs(Label.class);
     Label title = robot.lookup("#screen-title").queryAs(Label.class);

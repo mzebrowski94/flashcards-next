@@ -6,17 +6,20 @@ import java.io.InputStreamReader;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public final class ConfigBinder {
 
   private static final String SUFFIX = "Config";
+  private static final Pattern WHOLE_SECONDS = Pattern.compile("[0-9]{1,18}s");
 
   private ConfigBinder() {}
 
@@ -75,17 +78,28 @@ public final class ConfigBinder {
     return stem.substring(0, 1).toLowerCase(Locale.ROOT) + stem.substring(1);
   }
 
+  private static String spelling(Enum<?> constant) {
+    return constant.name().toLowerCase(Locale.ROOT).replace('_', '-');
+  }
+
   private static Object value(Class<?> type, String key, String text) throws ConfigException {
     if (type == String.class) {
       return text;
     }
+    if (type == Duration.class) {
+      return duration(key, text);
+    }
     if (!type.isEnum()) {
       throw new ConfigException(
-          key + " is a " + type.getSimpleName() + "; the binder reads only String and enums");
+          key
+              + " is a "
+              + type.getSimpleName()
+              + "; the binder reads only String, enums and Duration");
     }
     Object[] constants = Objects.requireNonNull(type.getEnumConstants());
+    String wanted = text.strip().replace('-', '_');
     for (Object constant : constants) {
-      if (((Enum<?>) constant).name().equalsIgnoreCase(text.strip())) {
+      if (((Enum<?>) constant).name().equalsIgnoreCase(wanted)) {
         return constant;
       }
     }
@@ -95,8 +109,20 @@ public final class ConfigBinder {
             + text
             + "'; expected one of "
             + Arrays.stream(constants)
-                .map(constant -> ((Enum<?>) constant).name().toLowerCase(Locale.ROOT))
+                .map(constant -> spelling((Enum<?>) constant))
                 .collect(Collectors.joining(", ")));
+  }
+
+  private static Duration duration(String key, String text) throws ConfigException {
+    String value = text.strip();
+    if (WHOLE_SECONDS.matcher(value).matches()) {
+      long seconds = Long.parseLong(value.substring(0, value.length() - 1));
+      if (seconds > 0) {
+        return Duration.ofSeconds(seconds);
+      }
+    }
+    throw new ConfigException(
+        key + " is '" + text + "'; expected whole seconds above zero, such as 120s");
   }
 
   private static Properties defaults(Class<?> type) throws ConfigException {

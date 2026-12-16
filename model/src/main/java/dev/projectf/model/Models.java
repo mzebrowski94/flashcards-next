@@ -9,7 +9,7 @@ public final class Models {
 
   public static Model of(ModelConfig config) {
     return switch (config.provider()) {
-      case NONE -> Model.none();
+      case NONE, OLLAMA, ANTHROPIC, OPENAI_COMPATIBLE -> Model.none();
       case MOCK -> Model.mock();
     };
   }

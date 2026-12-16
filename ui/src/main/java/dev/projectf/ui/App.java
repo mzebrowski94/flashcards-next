@@ -102,7 +102,9 @@ public final class App extends Application {
     Model sessionModel = Model.none();
     String configProblem = "";
     try {
-      sessionModel = Models.of(ConfigBinder.bind(ModelConfig.class, config.load()));
+      ModelConfig modelConfig = ConfigBinder.bind(ModelConfig.class, config.load());
+      modelConfig.check();
+      sessionModel = Models.of(modelConfig);
     } catch (ConfigException e) {
       configProblem = config.path() + ": " + e.getMessage();
     }

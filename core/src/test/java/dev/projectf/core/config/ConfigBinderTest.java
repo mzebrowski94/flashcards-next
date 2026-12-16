@@ -3,6 +3,9 @@ package dev.projectf.core.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
@@ -11,6 +14,7 @@ final class ConfigBinderTest {
 
   private static final Properties DEFAULTS =
       properties(Map.of("sample.colour", "red", "sample.label", "plain"));
+  private static final Properties WAIT_DEFAULTS = properties(Map.of("wait.timeout", "60s"));
 
   @Test
   void anOverrideReplacesItsDefaultAndIgnoresTheCaseOfAnEnum() throws ConfigException {
@@ -18,6 +22,49 @@ final class ConfigBinderTest {
             ConfigBinder.bind(
                 SampleConfig.class, properties(Map.of("sample.colour", "Blue")), DEFAULTS))
         .isEqualTo(new SampleConfig(Colour.BLUE, "plain"));
+  }
+
+  @Test
+  void anEnumReadsHyphensAndUnderscoresAlikeInAnyCase() throws ConfigException {
+    List<Colour> colours = new ArrayList<>();
+    for (String text : List.of("dark-blue", "DARK_BLUE", "Dark_Blue", "dARK-bLUE")) {
+      colours.add(
+          ConfigBinder.bind(SampleConfig.class, properties(Map.of("sample.colour", text)), DEFAULTS)
+              .colour());
+    }
+
+    assertThat(colours)
+        .extracting(Colour::name)
+        .containsExactly("DARK_BLUE", "DARK_BLUE", "DARK_BLUE", "DARK_BLUE");
+  }
+
+  @Test
+  void aDurationIsWholeSecondsFollowedByS() throws ConfigException {
+    assertThat(
+            ConfigBinder.bind(
+                    WaitConfig.class, properties(Map.of("wait.timeout", "120s")), WAIT_DEFAULTS)
+                .timeout())
+        .isEqualTo(Duration.ofMinutes(2));
+  }
+
+  @Test
+  void aDurationOfZeroWithoutAUnitOrInMinutesIsRefused() {
+    List<String> problems = new ArrayList<>();
+    for (String text : List.of("0s", "120", "2m")) {
+      try {
+        ConfigBinder.bind(
+            WaitConfig.class, properties(Map.of("wait.timeout", text)), WAIT_DEFAULTS);
+      } catch (ConfigException e) {
+        problems.add(e.getMessage());
+      }
+    }
+
+    assertThat(problems)
+        .extracting(problem -> problem)
+        .containsExactly(
+            "wait.timeout is '0s'; expected whole seconds above zero, such as 120s",
+            "wait.timeout is '120'; expected whole seconds above zero, such as 120s",
+            "wait.timeout is '2m'; expected whole seconds above zero, such as 120s");
   }
 
   @Test
@@ -62,7 +109,7 @@ final class ConfigBinderTest {
             ConfigBinder.bind(
                 SampleConfig.class, properties(Map.of("sample.colour", "green")), DEFAULTS))
         .isInstanceOf(ConfigException.class)
-        .hasMessage("sample.colour is 'green'; expected one of red, blue");
+        .hasMessage("sample.colour is 'green'; expected one of red, blue, dark-blue");
   }
 
   @Test
@@ -71,7 +118,7 @@ final class ConfigBinderTest {
             ConfigBinder.bind(
                 CountConfig.class, new Properties(), properties(Map.of("count.count", "3"))))
         .isInstanceOf(ConfigException.class)
-        .hasMessage("count.count is a int; the binder reads only String and enums");
+        .hasMessage("count.count is a int; the binder reads only String, enums and Duration");
   }
 
   @Test
@@ -90,10 +137,13 @@ final class ConfigBinderTest {
 
   enum Colour {
     RED,
-    BLUE
+    BLUE,
+    DARK_BLUE
   }
 
   record SampleConfig(Colour colour, String label) {}
 
   record CountConfig(int count) {}
+
+  record WaitConfig(Duration timeout) {}
 }
