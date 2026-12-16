@@ -1,5 +1,6 @@
 package dev.projectf.viewmodel.shell;
 
+import dev.projectf.core.model.ModelConfig;
 import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -339,6 +340,16 @@ public final class ShellViewModel {
 
   String format(String key, Object... arguments) {
     return MessageFormat.format(bundle().getString(key), arguments);
+  }
+
+  String providerName(ModelConfig.Provider provider) {
+    return format(
+        switch (provider) {
+          case OLLAMA -> "ai.provider.ollama";
+          case ANTHROPIC -> "ai.provider.anthropic";
+          case OPENAI_COMPATIBLE -> "ai.provider.openAiCompatible";
+          case NONE, MOCK -> "ai.provider.model";
+        });
   }
 
   String count(String key, int count) {

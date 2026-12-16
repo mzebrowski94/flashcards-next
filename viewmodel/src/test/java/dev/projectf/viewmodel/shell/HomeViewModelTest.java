@@ -7,6 +7,7 @@ import dev.projectf.core.library.CardFormat;
 import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.library.LibraryScanner;
 import dev.projectf.core.model.Model;
+import dev.projectf.core.model.ModelConfig;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -85,6 +86,28 @@ final class HomeViewModelTest {
                 "Model nie jest poprawnie skonfigurowany",
                 "config.properties: Unknown key model.provder"),
             tuple(false, "Model nie jest poprawnie skonfigurowany", ""));
+  }
+
+  @Test
+  void aMissingAnthropicKeyNamesItsVariableOnTheToastInTheUiLanguage() {
+    HomeViewModel home = home(new FakeChooser(null));
+    List<Toast> seen = new ArrayList<>();
+
+    home.warnMissingKey(ModelConfig.Provider.ANTHROPIC);
+    seen.add(toast(home));
+    shell.press("Ctrl+L", false);
+    seen.add(toast(home));
+
+    assertThat(seen)
+        .extracting(Toast::shown, Toast::problem)
+        .containsExactly(
+            tuple(
+                true,
+                "No key for Anthropic: save one in Settings or set FLASHCARDS_ANTHROPIC_API_KEY"),
+            tuple(
+                true,
+                "Brak klucza dla Anthropic: zapisz go w Ustawieniach albo ustaw"
+                    + " FLASHCARDS_ANTHROPIC_API_KEY"));
   }
 
   private record Toast(boolean shown, String title, String problem) {}

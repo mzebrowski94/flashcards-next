@@ -773,16 +773,9 @@ public final class AiPanelViewModel {
           case NO_SUCH_MODEL -> "ai.cause.noSuchModel";
           case TIMED_OUT -> "ai.cause.timedOut";
         };
-    String provider =
-        switch (connection.provider()) {
-          case OLLAMA -> "ai.provider.ollama";
-          case ANTHROPIC -> "ai.provider.anthropic";
-          case OPENAI_COMPATIBLE -> "ai.provider.openAiCompatible";
-          case NONE, MOCK -> "ai.provider.model";
-        };
     return shell.format(
         key,
-        shell.format(provider),
+        shell.providerName(connection.provider()),
         connection.address(),
         connection.name(),
         String.valueOf(connection.timeout().toSeconds()));

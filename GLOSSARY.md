@@ -67,6 +67,9 @@ _Avoid_: model config, AI settings, endpoint.
 **API key**: the secret a cloud Provider requires to answer the app's calls; kept by the system or in an environment variable, never in the configuration file.
 _Avoid_: token, password, secret.
 
+**Credential store**: the system's own safe place for secrets, where the app keeps one API key per Provider; where a system has none, only the environment variable gives a key.
+_Avoid_: keychain, keystore, vault, secret store.
+
 **Failure reason**: one of the few causes of a failed call to the Model the app translates for the user: the Provider is not reachable, it rejected the API key, it has no such Model, or no reply came within the timeout. Any other failure shows its real cause as it came.
 _Avoid_: error code, error type.
 

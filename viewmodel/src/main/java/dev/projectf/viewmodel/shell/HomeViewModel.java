@@ -1,13 +1,16 @@
 package dev.projectf.viewmodel.shell;
 
 import dev.projectf.core.library.DemoLibrary;
+import dev.projectf.core.model.ModelConfig;
 import dev.projectf.core.round.Mode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 import javafx.beans.binding.Bindings;
-import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableStringValue;
 import org.jspecify.annotations.Nullable;
@@ -29,7 +32,8 @@ public final class HomeViewModel {
   private final Path startFolder;
   private final DemoLibrary demoLibrary;
   private final Highlight highlight;
-  private final ReadOnlyStringWrapper modelConfigProblem = new ReadOnlyStringWrapper("");
+  private final ObjectProperty<Supplier<String>> modelConfigProblem =
+      new SimpleObjectProperty<>(() -> "");
 
   public HomeViewModel(
       ShellViewModel shell,
@@ -91,15 +95,22 @@ public final class HomeViewModel {
   }
 
   public void warnModelConfig(String problem) {
-    modelConfigProblem.set(problem);
+    modelConfigProblem.set(() -> problem);
+  }
+
+  public void warnMissingKey(ModelConfig.Provider provider) {
+    modelConfigProblem.set(() ->
+        shell.format(
+            "home.modelConfig.noKey", shell.providerName(provider), provider.keyVariable()));
   }
 
   public void dismissModelConfigWarning() {
-    modelConfigProblem.set("");
+    modelConfigProblem.set(() -> "");
   }
 
   public ObservableBooleanValue modelConfigWarningShown() {
-    return modelConfigProblem.isNotEmpty();
+    return Bindings.createBooleanBinding(
+        () -> !modelConfigProblem.get().get().isEmpty(), modelConfigProblem);
   }
 
   public ObservableStringValue modelConfigWarningTitle() {
@@ -111,7 +122,8 @@ public final class HomeViewModel {
   }
 
   public ObservableStringValue modelConfigProblem() {
-    return modelConfigProblem.getReadOnlyProperty();
+    return Bindings.createStringBinding(
+        () -> modelConfigProblem.get().get(), modelConfigProblem, shell.languageProperty());
   }
 
   public ObservableStringValue dismissText() {

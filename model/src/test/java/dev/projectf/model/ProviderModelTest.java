@@ -1,11 +1,15 @@
 package dev.projectf.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
+import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import dev.projectf.core.library.Card;
+import dev.projectf.core.model.FakeCredentialStore;
 import dev.projectf.core.model.FollowUp;
+import dev.projectf.core.model.MissingKeyException;
 import dev.projectf.core.model.Model;
 import dev.projectf.core.model.ModelConfig;
 import dev.projectf.core.model.ModelException;
@@ -17,8 +21,10 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -49,7 +55,17 @@ final class ProviderModelTest {
       {"error":{"message":"model runner has unexpectedly stopped","type":"api_error"}}\
       """;
 
+  private static final String ANTHROPIC_REPLY =
+      """
+      {"id":"msg_1","type":"message","role":"assistant","model":"claude-haiku-5-5",\
+      "content":[{"type":"text","text":"The reply"}],"stop_reason":"end_turn",\
+      "stop_sequence":null,"usage":{"input_tokens":120,"output_tokens":40}}\
+      """;
+
   private final List<String> requests = new CopyOnWriteArrayList<>();
+  private final List<KeySent> keysSent = new CopyOnWriteArrayList<>();
+  private final FakeCredentialStore keys = new FakeCredentialStore();
+  private final Map<String, String> environment = new HashMap<>();
   private HttpServer server;
   private final CountDownLatch release = new CountDownLatch(1);
   private int status = 200;
@@ -61,6 +77,7 @@ final class ProviderModelTest {
   void startServer() throws IOException {
     server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
     server.createContext("/v1/chat/completions", this::answer);
+    server.createContext("/v1/messages", this::answer);
     server.start();
   }
 
@@ -144,6 +161,55 @@ final class ProviderModelTest {
         .singleElement()
         .satisfies(body ->
             assertThat(body).contains("\"max_tokens\" : 512").doesNotContain("reasoning_effort"));
+  }
+
+  @Test
+  void openAiCompatibleWithNoKeySendsNoAuthorization() throws ModelException {
+    model(ModelConfig.Provider.OPENAI_COMPATIBLE).condense(HEAP);
+
+    assertThat(keysSent)
+        .extracting(KeySent::authorization)
+        .containsExactly(Optional.<String>empty());
+  }
+
+  @Test
+  void openAiCompatibleSendsTheKeyFromItsVariable() throws ModelException {
+    environment.put("FLASHCARDS_OPENAI_COMPATIBLE_API_KEY", "sk-variable");
+
+    model(ModelConfig.Provider.OPENAI_COMPATIBLE).condense(HEAP);
+
+    assertThat(keysSent)
+        .extracting(KeySent::authorization)
+        .containsExactly(Optional.of("Bearer sk-variable"));
+  }
+
+  @Test
+  void anthropicSendsTheKeyFromItsVariableAndTheLimit() throws ModelException {
+    environment.put("FLASHCARDS_ANTHROPIC_API_KEY", "sk-ant-variable");
+
+    assertThat(model(ModelConfig.Provider.ANTHROPIC).mnemonic(HEAP)).isEqualTo("The reply");
+
+    assertThat(keysSent)
+        .extracting(KeySent::apiKey, KeySent::authorization)
+        .containsExactly(tuple(Optional.of("sk-ant-variable"), Optional.<String>empty()));
+    assertThat(requests)
+        .extracting(body -> body.replaceAll("\\s", ""))
+        .singleElement()
+        .satisfies(body ->
+            assertThat(body)
+                .contains("\"max_tokens\":256")
+                .contains("\"model\":\"qwen3.5:9b\"")
+                .contains("Youwriteamnemonicforaflashcard"));
+  }
+
+  @Test
+  void aStoredKeyWinsOverTheVariable() throws ModelException {
+    environment.put("FLASHCARDS_ANTHROPIC_API_KEY", "sk-ant-variable");
+    keys.save(ModelConfig.Provider.ANTHROPIC, "sk-ant-stored");
+
+    model(ModelConfig.Provider.ANTHROPIC).mnemonic(HEAP);
+
+    assertThat(keysSent).extracting(KeySent::apiKey).containsExactly(Optional.of("sk-ant-stored"));
   }
 
   @Test
@@ -265,9 +331,14 @@ final class ProviderModelTest {
     return model(provider, port(), Duration.ofSeconds(5));
   }
 
-  private static Model model(ModelConfig.Provider provider, int port, Duration timeout) {
+  private Model model(ModelConfig.Provider provider, int port, Duration timeout) {
     String endpoint = "http://localhost:" + port + "/v1";
-    return Models.of(new ModelConfig(provider, endpoint, "qwen3.5:9b", timeout));
+    try {
+      return new Models(keys, environment::get)
+          .of(new ModelConfig(provider, endpoint, "qwen3.5:9b", timeout));
+    } catch (MissingKeyException e) {
+      throw new AssertionError(e);
+    }
   }
 
   private int port() {
@@ -285,12 +356,21 @@ final class ProviderModelTest {
 
   private void answer(HttpExchange exchange) throws IOException {
     requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+    Headers sent = exchange.getRequestHeaders();
+    keysSent.add(
+        new KeySent(
+            Optional.ofNullable(sent.getFirst("Authorization")),
+            Optional.ofNullable(sent.getFirst("x-api-key"))));
     try {
       release.await(holdHeaders.toMillis(), TimeUnit.MILLISECONDS);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
     }
-    String reply = status == 200 ? OLLAMA_REPLY.replace("FINISH", finishReason) : SERVER_ERROR;
+    String success =
+        exchange.getRequestURI().getPath().endsWith("/messages")
+            ? ANTHROPIC_REPLY
+            : OLLAMA_REPLY.replace("FINISH", finishReason);
+    String reply = status == 200 ? success : SERVER_ERROR;
     byte[] body = (errorBody == null ? reply : errorBody).getBytes(StandardCharsets.UTF_8);
     exchange.getResponseHeaders().add("Content-Type", "application/json");
     exchange.sendResponseHeaders(status, body.length);
@@ -298,6 +378,8 @@ final class ProviderModelTest {
       out.write(body);
     }
   }
+
+  private record KeySent(Optional<String> authorization, Optional<String> apiKey) {}
 
   private static String inJsonString(String text) {
     return text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");

@@ -12,6 +12,8 @@ import dev.projectf.core.config.ConfigException;
 import dev.projectf.core.library.CardFormat;
 import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.library.LibraryScanner;
+import dev.projectf.core.model.CredentialStore;
+import dev.projectf.core.model.MissingKeyException;
 import dev.projectf.core.model.Model;
 import dev.projectf.core.model.ModelConfig;
 import dev.projectf.model.Models;
@@ -66,6 +68,7 @@ public final class App extends Application {
 
   private final StateStore store;
   private final ConfigFile config;
+  private final Models models;
   private @Nullable Stage stage;
   private @Nullable ShellViewModel shell;
   private Rectangle2D normalBounds = Rectangle2D.EMPTY;
@@ -80,12 +83,16 @@ public final class App extends Application {
   }
 
   private App(Path stateFile) {
-    this(new StateFile(stateFile), new ConfigFile(stateFile.resolveSibling(ConfigFile.FILE_NAME)));
+    this(
+        new StateFile(stateFile),
+        new ConfigFile(stateFile.resolveSibling(ConfigFile.FILE_NAME)),
+        new Models(CredentialStore.none(), System::getenv));
   }
 
-  App(StateStore store, ConfigFile config) {
+  App(StateStore store, ConfigFile config, Models models) {
     this.store = store;
     this.config = config;
+    this.models = models;
   }
 
   @Override
@@ -101,12 +108,15 @@ public final class App extends Application {
     Executor background = Executors.newVirtualThreadPerTaskExecutor();
     Model sessionModel = Model.none();
     String configProblem = "";
+    ModelConfig.Provider missingKey = null;
     try {
       ModelConfig modelConfig = ConfigBinder.bind(ModelConfig.class, config.load());
       modelConfig.check();
-      sessionModel = Models.of(modelConfig);
+      sessionModel = models.of(modelConfig);
     } catch (ConfigException e) {
       configProblem = config.path() + ": " + e.getMessage();
+    } catch (MissingKeyException e) {
+      missingKey = e.provider();
     }
     AiPanelViewModel ai =
         new AiPanelViewModel(viewModel, sessionModel, Model.mock(), uiThread, background, clock);
@@ -129,6 +139,9 @@ public final class App extends Application {
             DemoLibrary.bundled());
     if (!configProblem.isEmpty()) {
       home.warnModelConfig(configProblem);
+    }
+    if (missingKey != null) {
+      home.warnMissingKey(missingKey);
     }
     viewModel.declareShortcuts(HOME, home.shortcuts());
     viewModel.declareShortcuts(SESSION_SETUP, sessionSetup.shortcuts());

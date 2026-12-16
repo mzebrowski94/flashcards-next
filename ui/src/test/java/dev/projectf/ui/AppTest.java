@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import atlantafx.base.theme.NordDark;
 import atlantafx.base.theme.NordLight;
+import dev.projectf.core.model.FakeCredentialStore;
+import dev.projectf.model.Models;
 import dev.projectf.viewmodel.shell.TreeRowViewModel;
 import java.io.IOException;
 import java.io.Writer;
@@ -65,7 +67,10 @@ final class AppTest {
     try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
       state.store(writer, null);
     }
-    new App(new StateFile(file), new ConfigFile(stateDirectory.resolve("config.properties")))
+    new App(
+            new StateFile(file),
+            new ConfigFile(stateDirectory.resolve("config.properties")),
+            noKeys())
         .start(stage);
   }
 
@@ -92,7 +97,8 @@ final class AppTest {
                   Stage started = new Stage();
                   new App(
                           new StateFile(directory.resolve("state.properties")),
-                          new ConfigFile(config))
+                          new ConfigFile(config),
+                          noKeys())
                       .start(started);
                   return started;
                 })
@@ -106,6 +112,38 @@ final class AppTest {
     assertThat(shown).isTrue();
     assertThat(problem)
         .isEqualTo(config + ": model.name is blank; the Provider needs the name of a Model");
+  }
+
+  @Test
+  void aStartWithAnthropicAndNoKeyShowsTheToastOnHome(FxRobot robot)
+      throws IOException, InterruptedException, ExecutionException, TimeoutException {
+    Path directory = Files.createDirectories(stateDirectory.resolve("anthropic"));
+    Path config = directory.resolve("config.properties");
+    Files.writeString(config, "model.provider=anthropic\nmodel.name=claude-haiku-5-5\n");
+    Stage stage =
+        WaitForAsyncUtils.asyncFx(
+                () -> {
+                  Stage started = new Stage();
+                  new App(
+                          new StateFile(directory.resolve("state.properties")),
+                          new ConfigFile(config),
+                          noKeys())
+                      .start(started);
+                  return started;
+                })
+            .get(5, TimeUnit.SECONDS);
+    Node home = stage.getScene().getRoot();
+    boolean shown = robot.from(home).lookup("#model-config-toast").query().isVisible();
+    String problem =
+        robot.from(home).lookup("#model-config-problem").queryAs(Label.class).getText();
+    robot.interact(stage::close);
+
+    assertThat(shown).isTrue();
+    assertThat(problem)
+        .isIn(
+            "No key for Anthropic: save one in Settings or set FLASHCARDS_ANTHROPIC_API_KEY",
+            "Brak klucza dla Anthropic: zapisz go w Ustawieniach albo ustaw"
+                + " FLASHCARDS_ANTHROPIC_API_KEY");
   }
 
   @Test
@@ -334,6 +372,10 @@ final class AppTest {
     assertThat(List.of(focused, confirmation.isVisible())).containsExactly(true, true);
     assertThat(typed).isEqualTo("2 3");
     assertThat(leftTheField).containsExactly(false, false);
+  }
+
+  private static Models noKeys() {
+    return new Models(new FakeCredentialStore(), name -> null);
   }
 
   private static List<String> accented(FxRobot robot) {

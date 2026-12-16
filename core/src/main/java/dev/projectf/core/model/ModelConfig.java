@@ -37,5 +37,9 @@ public record ModelConfig(Provider provider, String endpoint, String name, Durat
     public String defaultEndpoint() {
       return defaultEndpoint;
     }
+
+    public String keyVariable() {
+      return "FLASHCARDS_" + name() + "_API_KEY";
+    }
   }
 }
