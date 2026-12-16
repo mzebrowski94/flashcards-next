@@ -6,7 +6,7 @@
 set -u
 
 types='feat|fix|refactor|test|build|docs|chore'
-scopes='harness|core|viewmodel|ui|architecture'
+scopes='harness|core|model|viewmodel|ui|architecture'
 trailers='Decision|Config-Key|Refs|Co-Authored-By'
 
 if [ $# -ne 1 ] || [ ! -f "$1" ]; then

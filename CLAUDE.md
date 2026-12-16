@@ -49,7 +49,7 @@ Refs: <ticket path>
 Co-Authored-By: <agent attribution>
 ```
 
-- `type`: feat, fix, refactor, test, build, docs, chore. `scope` (optional): harness, core, viewmodel, ui, architecture.
+- `type`: feat, fix, refactor, test, build, docs, chore. `scope` (optional): harness, core, model, viewmodel, ui, architecture.
 - `Decision:` only for choices a reviewer cannot read from the diff; it may repeat. Omit empty trailers.
 - `Next:` open questions; proposals you did not apply; at a natural stopping point, whether the next step goes better in a fresh session, with a standalone prompt for it.
 
