@@ -9,7 +9,9 @@ public final class Models {
 
   public static Model of(ModelConfig config) {
     return switch (config.provider()) {
-      case NONE, OLLAMA, ANTHROPIC, OPENAI_COMPATIBLE -> Model.none();
+      case NONE, ANTHROPIC -> Model.none();
+      case OLLAMA -> new ProviderModel(ChatModels.ollama(config));
+      case OPENAI_COMPATIBLE -> new ProviderModel(ChatModels.openAiCompatible(config));
       case MOCK -> Model.mock();
     };
   }

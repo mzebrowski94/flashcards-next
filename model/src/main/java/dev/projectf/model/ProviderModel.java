@@ -1,0 +1,137 @@
+package dev.projectf.model;
+
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.input.PromptTemplate;
+import dev.langchain4j.model.output.FinishReason;
+import dev.projectf.core.library.Card;
+import dev.projectf.core.model.FollowUp;
+import dev.projectf.core.model.Model;
+import dev.projectf.core.model.ModelException;
+import dev.projectf.core.model.Recording;
+import dev.projectf.core.model.VoiceEvaluation;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+final class ProviderModel implements Model {
+
+  private static final int CONDENSE_TOKENS = 512;
+  private static final int MNEMONIC_TOKENS = 256;
+  private static final int FOLLOW_UP_TOKENS = 1024;
+  private static final int TRANSLATE_TOKENS = 4096;
+  private static final String CUT = "\n\n…";
+
+  private final ChatModel chatModel;
+
+  ProviderModel(ChatModel chatModel) {
+    this.chatModel = chatModel;
+  }
+
+  @Override
+  public boolean connected() {
+    return true;
+  }
+
+  @Override
+  public boolean evaluatesVoiceAnswers() {
+    return false;
+  }
+
+  @Override
+  public String condense(Card card) throws ModelException {
+    return reply(single("condense", cardVariables(card)), CONDENSE_TOKENS);
+  }
+
+  @Override
+  public String translate(Card card, Locale target) throws ModelException {
+    Map<String, Object> variables = cardVariables(card);
+    variables.put("language", target.getDisplayLanguage(Locale.ENGLISH));
+    return reply(single("translate", variables), TRANSLATE_TOKENS);
+  }
+
+  @Override
+  public String mnemonic(Card card) throws ModelException {
+    return reply(single("mnemonic", cardVariables(card)), MNEMONIC_TOKENS);
+  }
+
+  @Override
+  public String followUp(Card card, List<FollowUp> earlier, String question) throws ModelException {
+    List<ChatMessage> messages = new ArrayList<>();
+    messages.add(SystemMessage.from(render("follow-up.system", cardVariables(card))));
+    for (FollowUp followUp : earlier) {
+      messages.add(UserMessage.from(followUpQuestion(followUp.question())));
+      messages.add(AiMessage.from(followUp.reply()));
+    }
+    messages.add(UserMessage.from(followUpQuestion(question)));
+    return reply(messages, FOLLOW_UP_TOKENS);
+  }
+
+  @Override
+  public VoiceEvaluation evaluateVoiceAnswer(Card card, Recording recording) throws ModelException {
+    throw new ModelException("A Provider does not evaluate a Voice answer yet.");
+  }
+
+  private String reply(List<ChatMessage> messages, int maxOutputTokens) throws ModelException {
+    ChatResponse response;
+    try {
+      response =
+          chatModel.chat(
+              ChatRequest.builder().messages(messages).maxOutputTokens(maxOutputTokens).build());
+    } catch (RuntimeException e) {
+      String message = e.getMessage();
+      throw new ModelException(message == null ? e.toString() : message);
+    }
+    String text = response.aiMessage().text();
+    if (text == null) {
+      throw new ModelException("The Model replied with no text.");
+    }
+    return response.finishReason() == FinishReason.LENGTH ? text + CUT : text;
+  }
+
+  private static List<ChatMessage> single(String action, Map<String, Object> variables) {
+    return List.of(
+        SystemMessage.from(render(action + ".system", variables)),
+        UserMessage.from(render(action + ".user", variables)));
+  }
+
+  private static String followUpQuestion(String question) {
+    return render("follow-up.user", Map.of("followUp", question));
+  }
+
+  private static Map<String, Object> cardVariables(Card card) {
+    Map<String, Object> variables = new HashMap<>();
+    variables.put("deck", card.deck());
+    variables.put("category", String.join(" > ", card.categoryPath()));
+    variables.put("question", card.question());
+    variables.put("answer", card.answer());
+    return variables;
+  }
+
+  private static String render(String template, Map<String, Object> variables) {
+    return PromptTemplate.from(load(template)).apply(variables).text().strip();
+  }
+
+  private static String load(String template) {
+    String path = "prompts/" + template + ".txt";
+    try (InputStream in = ProviderModel.class.getResourceAsStream(path)) {
+      if (in == null) {
+        throw new IllegalStateException("No prompt template " + path);
+      }
+      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+}

@@ -34,6 +34,12 @@ public interface Model {
   /// Whether a Model is connected; when not, every call fails.
   boolean connected();
 
+  /// Whether the Model evaluates a Voice answer; a real Provider does not yet, and the AI panel
+  /// says so in place of recording.
+  default boolean evaluatesVoiceAnswers() {
+    return true;
+  }
+
   /// The Card's answer shortened to its key points: the Condensed answer.
   ///
   /// @param card the Card, with its question, Markdown answer, Deck and Category path

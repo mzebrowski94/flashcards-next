@@ -64,6 +64,7 @@ public final class AiPanelViewModel {
   private final ObjectProperty<@Nullable Language> chosenTarget;
   private final BooleanProperty chatFocused = new SimpleBooleanProperty();
   private final StringProperty draft = new SimpleStringProperty("");
+  private final BooleanProperty voiceAnswerToast = new SimpleBooleanProperty();
   private final ObjectProperty<Instant> now = new SimpleObjectProperty<>(Instant.EPOCH);
   private @Nullable Card recordingCard;
   private Instant recordingSince = Instant.EPOCH;
@@ -87,6 +88,7 @@ public final class AiPanelViewModel {
       resultsOf(left).draft = draft.get();
       draft.set(resultsOf(shownNow).draft);
       chatFocused.set(false);
+      voiceAnswerToast.set(false);
       stopRecording();
     });
   }
@@ -134,7 +136,11 @@ public final class AiPanelViewModel {
       return;
     }
     if (action == AiAction.VOICE_ANSWER) {
-      toggleRecording();
+      if (model.get().evaluatesVoiceAnswers()) {
+        toggleRecording();
+      } else {
+        voiceAnswerToast.set(true);
+      }
       return;
     }
     if (reply(shown(), action).isPresent()) {
@@ -310,6 +316,18 @@ public final class AiPanelViewModel {
   public ObservableStringValue switchTargetText() {
     return Bindings.createStringBinding(
         () -> shell.format("ai.translate.switchTip", SWITCH_TARGET_KEY), shell.languageProperty());
+  }
+
+  public ObservableBooleanValue voiceAnswerToastShown() {
+    return voiceAnswerToast;
+  }
+
+  public ObservableStringValue voiceAnswerToastText() {
+    return shell.text("ai.voiceAnswer.notImplemented");
+  }
+
+  public void dismissVoiceAnswerToast() {
+    voiceAnswerToast.set(false);
   }
 
   public ObservableBooleanValue errorShown() {

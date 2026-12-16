@@ -708,6 +708,40 @@ final class AiPanelViewModelTest {
   }
 
   @Test
+  void withARealProviderFiveShowsTheNotImplementedToastInPlaceOfRecordingUntilDismissed() {
+    sessionModel.realProvider = true;
+    start(false, MEMORY);
+    press("5");
+    VoiceToast english = voiceToast();
+    shell.selectLanguage(Language.POLISH);
+    VoiceToast polish = voiceToast();
+    ai.dismissVoiceAnswerToast();
+
+    assertThat(List.of(english, polish, voiceToast()))
+        .extracting(VoiceToast::shown, VoiceToast::text, VoiceToast::recording)
+        .containsExactly(
+            tuple(true, "Voice answer is not implemented yet.", false),
+            tuple(true, "Odpowiedź głosowa nie jest jeszcze gotowa.", false),
+            tuple(false, "Odpowiedź głosowa nie jest jeszcze gotowa.", false));
+    assertThat(sessionModel.recordings).extracting(Recorded::card).isEmpty();
+  }
+
+  @Test
+  void theDemoSessionRecordsWhatARealProviderWouldToast() {
+    sessionModel.realProvider = true;
+    start(true, MEMORY);
+    press("5");
+    VoiceToast recording = voiceToast();
+    press("5");
+    answerRequests();
+
+    assertThat(List.of(recording))
+        .extracting(VoiceToast::shown, VoiceToast::recording)
+        .containsExactly(tuple(false, true));
+    assertThat(demoModel.recordings).extracting(Recorded::card).containsExactly(MEMORY);
+  }
+
+  @Test
   void theStatusLineTicksWhileRecordingAndTheModelGetsTheRecordingWithItsLength() {
     start(true, MEMORY);
     press("5");
@@ -1159,6 +1193,13 @@ final class AiPanelViewModelTest {
       boolean shown,
       EvaluationRow row) {}
 
+  private VoiceToast voiceToast() {
+    return new VoiceToast(
+        ai.voiceAnswerToastShown().get(), ai.voiceAnswerToastText().get(), ai.recording().get());
+  }
+
+  private record VoiceToast(boolean shown, String text, boolean recording) {}
+
   private record Recorded(Card card, Duration length) {}
 
   private record Chat(
@@ -1193,6 +1234,7 @@ final class AiPanelViewModelTest {
   private static final class StubModel implements Model {
 
     private final boolean connected;
+    private boolean realProvider;
     private boolean failing;
     private int mnemonics;
     private int condenses;
@@ -1209,7 +1251,12 @@ final class AiPanelViewModelTest {
 
     @Override
     public boolean connected() {
-      return connected;
+      return connected || realProvider;
+    }
+
+    @Override
+    public boolean evaluatesVoiceAnswers() {
+      return !realProvider;
     }
 
     @Override

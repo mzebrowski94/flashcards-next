@@ -32,7 +32,12 @@ final class AiPanelView {
     FontIcon gear = icon(Material2OutlinedMZ.SETTINGS, "icon-20", "icon-accent");
     VBox box =
         new VBox(
-            10, header(viewModel, gear), message(viewModel), error(viewModel), actions(viewModel));
+            10,
+            header(viewModel, gear),
+            message(viewModel),
+            error(viewModel),
+            voiceAnswerToast(viewModel),
+            actions(viewModel));
     box.getStyleClass().add("ai-panel");
     box.setId("ai-panel");
     AiSweep sweep = new AiSweep(box, gear, viewModel.loading());
@@ -158,6 +163,24 @@ final class AiPanelView {
     error.setId("ai-error");
     shown(error, Bindings.and(viewModel.errorShown(), viewModel.expanded()));
     return error;
+  }
+
+  private static Node voiceAnswerToast(AiPanelViewModel viewModel) {
+    Label text = label(viewModel.voiceAnswerToastText(), "muted");
+    text.setWrapText(true);
+    HBox.setHgrow(text, Priority.ALWAYS);
+    text.setMaxWidth(Double.MAX_VALUE);
+    Button dismiss = new Button(null, icon(Material2OutlinedAL.CLOSE, "icon-18", "icon-muted"));
+    dismiss.getStyleClass().addAll(Styles.FLAT, Styles.BUTTON_ICON);
+    dismiss.accessibleTextProperty().bind(viewModel.dismissText());
+    dismiss.setOnAction(event -> viewModel.dismissVoiceAnswerToast());
+    HBox toast =
+        new HBox(10, icon(Material2OutlinedMZ.MIC_OFF, "icon-20", "icon-muted"), text, dismiss);
+    toast.setAlignment(Pos.CENTER_LEFT);
+    toast.getStyleClass().addAll("notice", "toast");
+    toast.setId("ai-voice-answer-toast");
+    shown(toast, Bindings.and(viewModel.voiceAnswerToastShown(), viewModel.expanded()));
+    return toast;
   }
 
   private static Node actions(AiPanelViewModel viewModel) {

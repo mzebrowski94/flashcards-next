@@ -37,16 +37,16 @@ final class FenceRulesTest {
                   + " class; do not make a class public to use it from another package");
 
   @ArchTest
-  static final ArchRule ONLY_MODEL_REACHES_LANGCHAIN4J =
+  static final ArchRule ONLY_THE_PROVIDER_MODEL_REACHES_LANGCHAIN4J =
       noClasses()
           .that()
-          .resideOutsideOfPackage("dev.projectf.model")
+          .haveNameNotMatching("dev\\.projectf\\.model\\.(ProviderModel|ChatModels)(\\$.*)?")
           .should()
           .dependOnClassesThat()
           .resideInAPackage("dev.langchain4j..")
           .because(
-              "keep LangChain4j inside dev.projectf.model behind the Model port; do not pass or use"
-                  + " a LangChain4j type outside it");
+              "keep LangChain4j in ProviderModel and its ChatModel factory ChatModels behind the"
+                  + " Model port; do not pass or use a LangChain4j type anywhere else");
 
   @ArchTest
   static final ArchRule NO_CYCLES_BETWEEN_PACKAGES =
