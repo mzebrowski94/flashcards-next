@@ -8,6 +8,10 @@
     <property name="checks" value="IllegalCatch"/>
     <property name="files" value="model[\\/]src[\\/]main[\\/]java[\\/]dev[\\/]projectf[\\/]model[\\/]ProviderModel\.java$"/>
   </module>
+  <module name="SuppressionSingleFilter">
+    <property name="checks" value="SuppressWarnings"/>
+    <property name="files" value="ui[\\/]src[\\/]main[\\/]java[\\/]dev[\\/]projectf[\\/]ui[\\/]WindowsCredentialStore\.java$"/>
+  </module>
 
   <module name="TreeWalker">
     <module name="TodoComment">

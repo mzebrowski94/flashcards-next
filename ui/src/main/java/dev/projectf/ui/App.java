@@ -12,7 +12,6 @@ import dev.projectf.core.config.ConfigException;
 import dev.projectf.core.library.CardFormat;
 import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.library.LibraryScanner;
-import dev.projectf.core.model.CredentialStore;
 import dev.projectf.core.model.MissingKeyException;
 import dev.projectf.core.model.Model;
 import dev.projectf.core.model.ModelConfig;
@@ -86,7 +85,8 @@ public final class App extends Application {
     this(
         new StateFile(stateFile),
         new ConfigFile(stateFile.resolveSibling(ConfigFile.FILE_NAME)),
-        new Models(CredentialStore.none(), System::getenv));
+        new Models(
+            WindowsCredentialStore.forSystem(System.getProperty("os.name")), System::getenv));
   }
 
   App(StateStore store, ConfigFile config, Models models) {

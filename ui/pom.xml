@@ -106,7 +106,7 @@
                 </modulepath>
                 <argument>--add-modules</argument>
                 <argument>javafx.controls</argument>
-                <argument>--enable-native-access=javafx.graphics</argument>
+                <argument>--enable-native-access=javafx.graphics,ALL-UNNAMED</argument>
                 <argument>-classpath</argument>
                 <classpath/>
                 <argument>dev.projectf.ui.Launcher</argument>
@@ -119,7 +119,7 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
-          <argLine>--module-path ${javafx.module.path} --add-modules javafx.controls --enable-native-access=javafx.graphics --add-opens javafx.graphics/com.sun.javafx.application=ALL-UNNAMED -Dglass.platform=Headless -Dprism.order=sw -Dtestfx.robot=glass -Djava.awt.headless=true</argLine>
+          <argLine>--module-path ${javafx.module.path} --add-modules javafx.controls --enable-native-access=javafx.graphics,ALL-UNNAMED --add-opens javafx.graphics/com.sun.javafx.application=ALL-UNNAMED -Dglass.platform=Headless -Dprism.order=sw -Dtestfx.robot=glass -Djava.awt.headless=true</argLine>
         </configuration>
       </plugin>
     </plugins>

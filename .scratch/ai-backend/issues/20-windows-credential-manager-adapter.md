@@ -1,5 +1,5 @@
 Type: task
-Status: blocked
+Status: resolved
 Session: 2bf77695-0568-4de1-b612-2957511c6c68
 Blocked by: 19
 
@@ -15,6 +15,19 @@ The native `CredentialStore` of [Where the key lives](07-where-the-key-lives.md)
 - `exec:exec@run` starts with no native-access warning.
 - Hand check by the human: a key saved through the adapter shows in Windows Credential Manager as `Flashcards/anthropic` (in [Settings: the API key](23-settings-the-api-key.md) at the latest).
 - `CLAUDE.md` "Done" holds.
+
+## Answer
+
+Built by AFK (2026-12-16), finished in an attended session after the human allowed the suppression.
+
+- **`WindowsCredentialStore`** (`ui`, beside `StateFile`): a `CredentialStore` over `CredWriteW`, `CredReadW`, `CredDeleteW` and `CredFree` from `Advapi32`, through FFM. A generic credential named `Flashcards/<provider>` in the file's spelling (`Flashcards/anthropic`, `Flashcards/openai-compatible`); the key is stored as UTF-16LE with `CRED_PERSIST_LOCAL_MACHINE`. `GetLastError` comes through `Linker.Option.captureCallState`. Deleting a missing entry (`ERROR_NOT_FOUND`) is no failure; any other failed write or delete throws `IOException` with the Windows error code. `available()` is true.
+- **`forSystem(osName)`** gives the adapter on Windows when `Advapi32` links, else `CredentialStore.none()`; `App` passes `WindowsCredentialStore.forSystem(System.getProperty("os.name"))` to `Models`. `open(prefix)` takes another prefix, so tests use a throwaway `Flashcards-test-<uuid>/`.
+- Downcalls go through `MethodHandleProxies.asInterfaceInstance` over four public nested interfaces, not `MethodHandle.invokeExact`, whose `throws Throwable` Checkstyle's `IllegalCatch` and `IllegalThrows` forbid.
+- **Suppression**: the class carries `@SuppressWarnings("restricted")`, since `-Xlint:all -Werror` makes every restricted FFM call a compile error. `config/checkstyle.xml` allows the `SuppressWarnings` check for this one file, a sibling of the `ProviderModel.java` filter. Any other class with FFM calls needs its own exemption from the human.
+- `ui/pom.xml`: `--enable-native-access=javafx.graphics,ALL-UNNAMED` in the exec arguments and the surefire `argLine`.
+- `WindowsCredentialStoreTest`: on Windows, saves twice, reads, deletes and reads again on a throwaway entry, and deletes a missing entry; on any system, another OS gets an unavailable store.
+- Checked: `verify.sh` passes; `./mvnw -q -Prun -pl ui -am package -DskipTests` opened the app and printed nothing, so there was no native-access warning.
+- Still open: the human's hand check that a saved key shows in Windows Credential Manager as `Flashcards/anthropic`, at the latest in [Settings: the API key](23-settings-the-api-key.md).
 
 ## Comments
 
