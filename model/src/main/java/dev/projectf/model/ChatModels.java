@@ -17,10 +17,8 @@ final class ChatModels {
   }
 
   private static OpenAiChatModel.OpenAiChatModelBuilder openAi(ModelConfig config) {
-    String endpoint =
-        config.endpoint().isBlank() ? config.provider().defaultEndpoint() : config.endpoint();
     return OpenAiChatModel.builder()
-        .baseUrl(endpoint)
+        .baseUrl(config.address())
         .modelName(config.name())
         .timeout(config.timeout())
         .maxRetries(0);

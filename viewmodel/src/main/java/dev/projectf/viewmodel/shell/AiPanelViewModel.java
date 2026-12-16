@@ -3,6 +3,7 @@ package dev.projectf.viewmodel.shell;
 import dev.projectf.core.library.Card;
 import dev.projectf.core.model.FollowUp;
 import dev.projectf.core.model.Model;
+import dev.projectf.core.model.ModelConfig;
 import dev.projectf.core.model.ModelException;
 import dev.projectf.core.model.Recording;
 import dev.projectf.core.model.VoiceEvaluation;
@@ -21,6 +22,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
@@ -184,7 +186,7 @@ public final class AiPanelViewModel {
   public void retryFollowUp(int index) {
     CardResults asking = shown();
     if (index < asking.followUps.size()
-        && !asking.followUps.get(index).error.isEmpty()
+        && asking.followUps.get(index).error != null
         && sendable()) {
       askFollowUp(card.get(), asking, index);
     }
@@ -343,11 +345,22 @@ public final class AiPanelViewModel {
         dependencies(shell.languageProperty()));
   }
 
+  public ObservableStringValue errorCause() {
+    return Bindings.createStringBinding(
+        () -> {
+          Failure failure = shown().failure;
+          return failure == null ? "" : cause(failure.cause());
+        },
+        dependencies());
+  }
+
   public ObservableStringValue errorDetail() {
     return Bindings.createStringBinding(
         () -> {
           Failure failure = shown().failure;
-          return failure == null ? "" : failure.detail();
+          return failure == null || failure.cause().reason().isEmpty()
+              ? ""
+              : failure.cause().detail();
         },
         dependencies());
   }
@@ -395,7 +408,8 @@ public final class AiPanelViewModel {
 
   public ObservableObjectValue<List<FollowUpRow>> followUps() {
     return Bindings.createObjectBinding(
-        () -> shown().followUps.stream().map(Exchange::row).toList(), dependencies());
+        () -> shown().followUps.stream().map(exchange -> exchange.row(this::cause)).toList(),
+        dependencies());
   }
 
   public ObservableBooleanValue sendDisabled() {
@@ -562,7 +576,7 @@ public final class AiPanelViewModel {
         action,
         () -> ask(askedModel, asked, action, target),
         reply -> land(asked, action, target, reply),
-        detail -> fail(asked, action, detail),
+        cause -> fail(asked, action, cause),
         () -> {});
   }
 
@@ -573,8 +587,8 @@ public final class AiPanelViewModel {
             .filter(Exchange::answered)
             .map(Exchange::followUp)
             .toList();
-    String earlierError = exchange.error;
-    exchange.error = "";
+    ModelException earlierError = exchange.error;
+    exchange.error = null;
     Model askedModel = model.get();
     call(
         asked,
@@ -587,15 +601,15 @@ public final class AiPanelViewModel {
             glide(AiAction.ASK);
           }
         },
-        detail -> {
-          exchange.error = detail;
+        cause -> {
+          exchange.error = cause;
           changed();
         },
         () -> unask(asking, exchange, earlierError));
   }
 
-  private void unask(CardResults asking, Exchange exchange, String earlierError) {
-    if (!earlierError.isEmpty()) {
+  private void unask(CardResults asking, Exchange exchange, @Nullable ModelException earlierError) {
+    if (earlierError != null) {
       exchange.error = earlierError;
       return;
     }
@@ -641,7 +655,7 @@ public final class AiPanelViewModel {
             glide(AiAction.VOICE_ANSWER);
           }
         },
-        detail -> fail(asked, AiAction.VOICE_ANSWER, detail),
+        cause -> fail(asked, AiAction.VOICE_ANSWER, cause),
         () -> asking.recording = earlierRecording);
   }
 
@@ -676,7 +690,7 @@ public final class AiPanelViewModel {
       AiAction action,
       Call<T> call,
       Consumer<T> landing,
-      Consumer<String> failing,
+      Consumer<ModelException> failing,
       Runnable undo) {
     CardResults asking = resultsOf(asked);
     Request request = new Request(undo);
@@ -693,10 +707,9 @@ public final class AiPanelViewModel {
                   }
                 });
               } catch (ModelException failure) {
-                String detail = String.valueOf(failure.getMessage());
                 uiThread.execute(() -> {
                   if (asking.pending.remove(action, request)) {
-                    failing.accept(detail);
+                    failing.accept(failure);
                   }
                 });
               }
@@ -739,10 +752,40 @@ public final class AiPanelViewModel {
     count.set(count.get() + 1);
   }
 
-  private void fail(Card asked, AiAction action, String detail) {
+  private void fail(Card asked, AiAction action, ModelException cause) {
     CardResults failed = resultsOf(asked);
-    failed.failure = new Failure(action, detail);
+    failed.failure = new Failure(action, cause);
     changed();
+  }
+
+  private String cause(ModelException failure) {
+    return failure
+        .reason()
+        .flatMap(reason -> failure.connection().map(connection -> translated(reason, connection)))
+        .orElseGet(failure::detail);
+  }
+
+  private String translated(ModelException.Reason reason, ModelConfig connection) {
+    String key =
+        switch (reason) {
+          case NOT_REACHABLE -> "ai.cause.notReachable";
+          case KEY_REJECTED -> "ai.cause.keyRejected";
+          case NO_SUCH_MODEL -> "ai.cause.noSuchModel";
+          case TIMED_OUT -> "ai.cause.timedOut";
+        };
+    String provider =
+        switch (connection.provider()) {
+          case OLLAMA -> "ai.provider.ollama";
+          case ANTHROPIC -> "ai.provider.anthropic";
+          case OPENAI_COMPATIBLE -> "ai.provider.openAiCompatible";
+          case NONE, MOCK -> "ai.provider.model";
+        };
+    return shell.format(
+        key,
+        shell.format(provider),
+        connection.address(),
+        connection.name(),
+        String.valueOf(connection.timeout().toSeconds()));
   }
 
   private ReadOnlyIntegerWrapper landingsOf(AiAction action) {
@@ -768,7 +811,7 @@ public final class AiPanelViewModel {
         .toArray(Observable[]::new);
   }
 
-  private record Failure(AiAction action, String detail) {}
+  private record Failure(AiAction action, ModelException cause) {}
 
   @FunctionalInterface
   private interface Call<T> {
@@ -785,10 +828,11 @@ public final class AiPanelViewModel {
       this.undo = undo;
     }
 
+    @SuppressWarnings("Interruption")
     private void cancel() {
       undo.run();
       if (call != null) {
-        call.cancel(false);
+        call.cancel(true);
       }
     }
   }
@@ -797,7 +841,7 @@ public final class AiPanelViewModel {
 
     private final String question;
     private @Nullable String reply;
-    private String error = "";
+    private @Nullable ModelException error;
 
     private Exchange(String question) {
       this.question = question;
@@ -811,8 +855,9 @@ public final class AiPanelViewModel {
       return new FollowUp(question, String.valueOf(reply));
     }
 
-    private FollowUpRow row() {
-      return new FollowUpRow(question, reply == null ? "" : reply, error);
+    private FollowUpRow row(Function<ModelException, String> cause) {
+      return new FollowUpRow(
+          question, reply == null ? "" : reply, error == null ? "" : cause.apply(error));
     }
   }
 

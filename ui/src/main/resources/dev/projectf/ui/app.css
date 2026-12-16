@@ -411,7 +411,7 @@
   -fx-padding: 4 8 4 12;
 }
 
-.ai-error-text { -fx-text-fill: -color-fg-default; }
+.ai-error-text, .ai-error-cause { -fx-text-fill: -color-fg-default; }
 .button.ai-retry { -fx-font-weight: bold; -fx-text-fill: -color-danger-fg; }
 
 .button.ai-action {

@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.tuple;
 import dev.projectf.core.library.Card;
 import dev.projectf.core.model.FollowUp;
 import dev.projectf.core.model.Model;
+import dev.projectf.core.model.ModelConfig;
 import dev.projectf.core.model.ModelException;
+import dev.projectf.core.model.ModelException.Reason;
 import dev.projectf.core.model.Recording;
 import dev.projectf.core.model.Verdict;
 import dev.projectf.core.model.VoiceEvaluation;
@@ -17,6 +19,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 final class AiPanelViewModelTest {
@@ -37,12 +42,14 @@ final class AiPanelViewModelTest {
   private final List<Runnable> requests = new ArrayList<>();
   private final List<Runnable> heldReplies = new ArrayList<>();
   private boolean holdingReplies;
+  private boolean threaded;
+  private final CountDownLatch threadReturned = new CountDownLatch(1);
   private final StubModel sessionModel = new StubModel(false);
   private final StubModel demoModel = new StubModel(true);
   private Instant now = Instant.EPOCH;
   private final AiPanelViewModel ai =
       new AiPanelViewModel(
-          shell, sessionModel, demoModel, this::onUiThread, requests::add, () -> now);
+          shell, sessionModel, demoModel, this::onUiThread, this::inBackground, () -> now);
   private final RoundViewModel round = new RoundViewModel(shell, () -> Instant.EPOCH, summary, ai);
 
   @Test
@@ -192,13 +199,109 @@ final class AiPanelViewModelTest {
     answerRequests();
 
     assertThat(List.of(failed, otherCard, back, retrying, panel()))
-        .extracting(Panel::error, Panel::errorDetail, Panel::loading, Panel::mnemonic)
+        .extracting(
+            Panel::error, Panel::errorCause, Panel::errorDetail, Panel::loading, Panel::mnemonic)
         .containsExactly(
-            tuple("Mnemonic failed: the Model did not answer.", "The Model is down.", false, ""),
-            tuple("", "", false, ""),
-            tuple("Mnemonic failed: the Model did not answer.", "The Model is down.", false, ""),
-            tuple("", "", true, ""),
-            tuple("", "", false, "Mnemonic of What is the heap?"));
+            tuple("Mnemonic failed.", "The Model is down.", "", false, ""),
+            tuple("", "", "", false, ""),
+            tuple("Mnemonic failed.", "The Model is down.", "", false, ""),
+            tuple("", "", "", true, ""),
+            tuple("", "", "", false, "Mnemonic of What is the heap?"));
+  }
+
+  @Test
+  void aFailureWithAReasonShowsItsTranslationUnderTheLineAndTheRealCauseInTheTooltip() {
+    demoModel.failure =
+        new ModelException(
+            "java.net.ConnectException",
+            Reason.NOT_REACHABLE,
+            new ModelConfig(ModelConfig.Provider.OLLAMA, "", "qwen3.5:9b", Duration.ofMinutes(2)));
+    start(true, MEMORY);
+    press("Space");
+    press("3");
+    answerRequests();
+    Panel english = panel();
+
+    shell.selectLanguage(Language.POLISH);
+
+    assertThat(List.of(english, panel()))
+        .extracting(Panel::error, Panel::errorCause, Panel::errorDetail)
+        .containsExactly(
+            tuple(
+                "Mnemonic failed.",
+                "Ollama is not reachable at http://localhost:11434/v1.",
+                "java.net.ConnectException"),
+            tuple(
+                "Mnemotechnika się nie udała.",
+                "Ollama nie odpowiada pod adresem http://localhost:11434/v1.",
+                "java.net.ConnectException"));
+  }
+
+  @Test
+  void eachReasonNamesTheModelConnectionItFailedOn() {
+    ModelConfig connection =
+        new ModelConfig(
+            ModelConfig.Provider.OPENAI_COMPATIBLE,
+            "http://gpu:8000/v1",
+            "qwen3:8b",
+            Duration.ofSeconds(90));
+    List<Panel> failures = new ArrayList<>();
+    for (Reason reason : List.of(Reason.KEY_REJECTED, Reason.NO_SUCH_MODEL, Reason.TIMED_OUT)) {
+      demoModel.failure = new ModelException("HTTP error", reason, connection);
+      start(true, MEMORY);
+      press("Space");
+      press("3");
+      answerRequests();
+      failures.add(panel());
+    }
+
+    shell.selectLanguage(Language.POLISH);
+
+    assertThat(failures)
+        .extracting(Panel::errorCause)
+        .containsExactly(
+            "The OpenAI-compatible server rejected the API key.",
+            "The OpenAI-compatible server has no Model named qwen3:8b.",
+            "The OpenAI-compatible server did not answer within 90 s.");
+    assertThat(List.of(panel()))
+        .extracting(Panel::errorCause)
+        .containsExactly("Serwer zgodny z OpenAI nie odpowiedział w ciągu 90 s.");
+  }
+
+  @Test
+  void aFailureWithoutAReasonShowsItsRealCauseInBothLanguagesWithNoTooltip() {
+    demoModel.failure = new ModelException("HTTP 429:\n  Rate limit reached");
+    start(true, MEMORY);
+    press("Space");
+    press("3");
+    answerRequests();
+    Panel english = panel();
+
+    shell.selectLanguage(Language.POLISH);
+
+    assertThat(List.of(english, panel()))
+        .extracting(Panel::error, Panel::errorCause, Panel::errorDetail)
+        .containsExactly(
+            tuple("Mnemonic failed.", "HTTP 429: Rate limit reached", ""),
+            tuple("Mnemotechnika się nie udała.", "HTTP 429: Rate limit reached", ""));
+  }
+
+  @Test
+  void cancellingARealCallInterruptsItAndReturnsItsThread() throws InterruptedException {
+    threaded = true;
+    demoModel.blocking = true;
+    start(true, MEMORY);
+    press("Space");
+    press("3");
+    assertThat(demoModel.called.await(2, TimeUnit.SECONDS)).isTrue();
+
+    press("X");
+
+    assertThat(threadReturned.await(2, TimeUnit.SECONDS)).isTrue();
+    assertThat(demoModel.interrupted).isTrue();
+    assertThat(List.of(panel()))
+        .extracting(Panel::loading, Panel::error, Panel::mnemonic)
+        .containsExactly(tuple(false, "", ""));
   }
 
   @Test
@@ -591,14 +694,9 @@ final class AiPanelViewModelTest {
     assertThat(List.of(failed, retrying, chat()))
         .extracting(Chat::followUps, Chat::error)
         .containsExactly(
-            tuple(
-                List.of(new FollowUpRow("Why?", "", "The Model is down.")),
-                "Ask failed: the Model did not answer."),
-            tuple(
-                List.of(new FollowUpRow("Why?", "", "")), "Ask failed: the Model did not answer."),
-            tuple(
-                List.of(new FollowUpRow("Why?", "Reply to Why?", "")),
-                "Ask failed: the Model did not answer."));
+            tuple(List.of(new FollowUpRow("Why?", "", "The Model is down.")), "Ask failed."),
+            tuple(List.of(new FollowUpRow("Why?", "", "")), "Ask failed."),
+            tuple(List.of(new FollowUpRow("Why?", "Reply to Why?", "")), "Ask failed."));
     assertThat(failed.followUps()).extracting(FollowUpRow::failed).containsExactly(true);
     assertThat(ai.errorShown().get()).isFalse();
   }
@@ -919,8 +1017,7 @@ final class AiPanelViewModelTest {
 
     assertThat(List.of(failed, panel()))
         .extracting(Panel::error, Panel::loading)
-        .containsExactly(
-            tuple("Voice answer failed: the Model did not answer.", false), tuple("", false));
+        .containsExactly(tuple("Voice answer failed.", false), tuple("", false));
     assertThat(demoModel.recordings)
         .extracting(Recorded::length)
         .containsExactly(Duration.ofSeconds(3), Duration.ofSeconds(3));
@@ -1105,7 +1202,22 @@ final class AiPanelViewModelTest {
     assertThat(List.of(idle, typed, ai.loading().get())).containsExactly(false, false, true);
   }
 
+  private void inBackground(Runnable task) {
+    if (!threaded) {
+      requests.add(task);
+      return;
+    }
+    Thread.ofVirtual()
+        .start(() -> {
+          task.run();
+          threadReturned.countDown();
+        });
+  }
+
   private void onUiThread(Runnable task) {
+    if (threaded) {
+      return;
+    }
     if (holdingReplies) {
       heldReplies.add(task);
     } else {
@@ -1160,6 +1272,7 @@ final class AiPanelViewModelTest {
         ai.actionStatus(AiAction.MNEMONIC).get(),
         ai.mnemonicShown().get() ? ai.mnemonic().get() : "",
         ai.errorShown().get() ? ai.errorText().get() : "",
+        ai.errorCause().get(),
         ai.errorDetail().get());
   }
 
@@ -1229,6 +1342,7 @@ final class AiPanelViewModelTest {
       String mnemonicStatus,
       String mnemonic,
       String error,
+      String errorCause,
       String errorDetail) {}
 
   private static final class StubModel implements Model {
@@ -1236,6 +1350,10 @@ final class AiPanelViewModelTest {
     private final boolean connected;
     private boolean realProvider;
     private boolean failing;
+    private @Nullable ModelException failure;
+    private boolean blocking;
+    private volatile boolean interrupted;
+    private final CountDownLatch called = new CountDownLatch(1);
     private int mnemonics;
     private int condenses;
     private final List<Locale> translations = new ArrayList<>();
@@ -1262,8 +1380,21 @@ final class AiPanelViewModelTest {
     @Override
     public String mnemonic(Card card) throws ModelException {
       mnemonics++;
+      if (blocking) {
+        called.countDown();
+        try {
+          new CountDownLatch(1).await();
+        } catch (InterruptedException e) {
+          interrupted = true;
+          Thread.currentThread().interrupt();
+          throw new ModelException("Cancelled");
+        }
+      }
       if (failing) {
         throw new ModelException("The Model is down.");
+      }
+      if (failure != null) {
+        throw failure;
       }
       return "Mnemonic of " + card.question();
     }

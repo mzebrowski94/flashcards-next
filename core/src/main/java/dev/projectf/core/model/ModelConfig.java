@@ -5,11 +5,15 @@ import java.time.Duration;
 
 public record ModelConfig(Provider provider, String endpoint, String name, Duration timeout) {
 
+  public String address() {
+    return endpoint.isBlank() ? provider.defaultEndpoint() : endpoint;
+  }
+
   public void check() throws ConfigException {
     if (provider == Provider.NONE || provider == Provider.MOCK) {
       return;
     }
-    if (endpoint.isBlank() && provider.defaultEndpoint().isEmpty()) {
+    if (address().isEmpty()) {
       throw new ConfigException("model.endpoint is blank and the Provider has no default address");
     }
     if (name.isBlank()) {

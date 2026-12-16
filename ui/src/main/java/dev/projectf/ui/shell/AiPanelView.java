@@ -136,9 +136,17 @@ final class AiPanelView {
   private static Node error(AiPanelViewModel viewModel) {
     Label text = label(viewModel.errorText(), "ai-error-text");
     text.setWrapText(true);
+    Label cause = label(viewModel.errorCause(), "ai-error-cause");
+    cause.setWrapText(true);
     Tooltip detail = new Tooltip();
     detail.textProperty().bind(viewModel.errorDetail());
-    text.setTooltip(detail);
+    cause
+        .tooltipProperty()
+        .bind(
+            Bindings.when(Bindings.isEmpty(viewModel.errorDetail()))
+                .then((Tooltip) null)
+                .otherwise(detail));
+    VBox lines = new VBox(2, text, cause);
     Button retry = new Button(null, icon(Material2OutlinedMZ.REFRESH, "icon-18", "icon-danger"));
     retry.textProperty().bind(viewModel.retryText());
     retry.getStyleClass().addAll(Styles.FLAT, "ai-retry");
@@ -154,7 +162,7 @@ final class AiPanelView {
         new HBox(
             10,
             icon(Material2OutlinedAL.ERROR_OUTLINE, "icon-20", "icon-danger"),
-            text,
+            lines,
             spacer,
             retry,
             dismiss);

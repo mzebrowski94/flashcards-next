@@ -4,6 +4,10 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.exception.AuthenticationException;
+import dev.langchain4j.exception.ModelNotFoundException;
+import dev.langchain4j.exception.TimeoutException;
+import dev.langchain4j.exception.UnresolvedModelServerException;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
@@ -12,18 +16,27 @@ import dev.langchain4j.model.output.FinishReason;
 import dev.projectf.core.library.Card;
 import dev.projectf.core.model.FollowUp;
 import dev.projectf.core.model.Model;
+import dev.projectf.core.model.ModelConfig;
 import dev.projectf.core.model.ModelException;
+import dev.projectf.core.model.ModelException.Reason;
 import dev.projectf.core.model.Recording;
 import dev.projectf.core.model.VoiceEvaluation;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.SocketException;
+import java.net.UnknownHostException;
+import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpTimeoutException;
+import java.nio.channels.UnresolvedAddressException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 final class ProviderModel implements Model {
 
@@ -34,9 +47,11 @@ final class ProviderModel implements Model {
   private static final String CUT = "\n\n…";
 
   private final ChatModel chatModel;
+  private final ModelConfig connection;
 
-  ProviderModel(ChatModel chatModel) {
+  ProviderModel(ChatModel chatModel, ModelConfig connection) {
     this.chatModel = chatModel;
+    this.connection = connection;
   }
 
   @Override
@@ -90,14 +105,69 @@ final class ProviderModel implements Model {
           chatModel.chat(
               ChatRequest.builder().messages(messages).maxOutputTokens(maxOutputTokens).build());
     } catch (RuntimeException e) {
-      String message = e.getMessage();
-      throw new ModelException(message == null ? e.toString() : message);
+      throw failure(e);
     }
     String text = response.aiMessage().text();
-    if (text == null) {
-      throw new ModelException("The Model replied with no text.");
+    boolean cut = response.finishReason() == FinishReason.LENGTH;
+    if (text == null || text.isBlank()) {
+      throw new ModelException(
+          cut
+              ? "The reply hit the length limit before any text."
+              : "The Model replied with no text.");
     }
-    return response.finishReason() == FinishReason.LENGTH ? text + CUT : text;
+    return cut ? text + CUT : text;
+  }
+
+  private ModelException failure(RuntimeException e) {
+    if (Thread.currentThread().isInterrupted()) {
+      return new ModelException("Cancelled: " + detail(e));
+    }
+    return reason(e)
+        .map(reason -> new ModelException(detail(e), reason, connection))
+        .orElseGet(() -> new ModelException(detail(e)));
+  }
+
+  private static Optional<Reason> reason(RuntimeException e) {
+    for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+      Reason reason = reasonOf(cause);
+      if (reason != null) {
+        return Optional.of(reason);
+      }
+    }
+    return Optional.empty();
+  }
+
+  private static @Nullable Reason reasonOf(Throwable cause) {
+    return switch (cause) {
+      case AuthenticationException any -> Reason.KEY_REJECTED;
+      case ModelNotFoundException any -> Reason.NO_SUCH_MODEL;
+      case HttpConnectTimeoutException any -> Reason.NOT_REACHABLE;
+      case TimeoutException any -> Reason.TIMED_OUT;
+      case HttpTimeoutException any -> Reason.TIMED_OUT;
+      case UnresolvedModelServerException any -> Reason.NOT_REACHABLE;
+      case SocketException any -> Reason.NOT_REACHABLE;
+      case UnknownHostException any -> Reason.NOT_REACHABLE;
+      case UnresolvedAddressException any -> Reason.NOT_REACHABLE;
+      default -> null;
+    };
+  }
+
+  private static String detail(Throwable e) {
+    for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+      String message = cause.getMessage();
+      Throwable wrapped = cause.getCause();
+      if (message != null
+          && !message.isBlank()
+          && (wrapped == null || !message.equals(wrapped.toString()))) {
+        return message;
+      }
+    }
+    for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+      if (!(cause instanceof RuntimeException)) {
+        return cause.toString();
+      }
+    }
+    return e.toString();
   }
 
   private static List<ChatMessage> single(String action, Map<String, Object> variables) {
