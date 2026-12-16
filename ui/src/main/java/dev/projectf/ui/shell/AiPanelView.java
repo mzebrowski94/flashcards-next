@@ -121,11 +121,15 @@ final class AiPanelView {
     Label title = label(viewModel.disconnectedTitle(), "ai-message-title");
     Label text = label(viewModel.disconnectedText(), "ai-message-text");
     text.setWrapText(true);
+    VBox lines = new VBox(2, title, text);
+    HBox.setHgrow(lines, Priority.ALWAYS);
+    Button settings = new Button();
+    settings.setId("ai-open-settings");
+    settings.textProperty().bind(viewModel.openSettingsText());
+    settings.getStyleClass().addAll(Styles.FLAT, Styles.ACCENT);
+    settings.setOnAction(event -> viewModel.openSettings());
     HBox message =
-        new HBox(
-            12,
-            icon(Material2OutlinedAL.CLOUD_OFF, "icon-24", "icon-muted"),
-            new VBox(2, title, text));
+        new HBox(12, icon(Material2OutlinedAL.CLOUD_OFF, "icon-24", "icon-muted"), lines, settings);
     message.setAlignment(Pos.CENTER_LEFT);
     message.getStyleClass().add("ai-message");
     message.setId("ai-message");

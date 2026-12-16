@@ -174,13 +174,13 @@ final class HomeViewModelTest {
   }
 
   @Test
-  void fourQuitsAndEscDoesNothingOnHome() {
+  void fiveQuitsAndEscDoesNothingOnHome() {
     home(new FakeChooser(LIBRARY));
 
     assertThat(shell.press("Esc", false)).isFalse();
     assertThat(quits.get()).isZero();
 
-    shell.press("4", false);
+    shell.press("5", false);
 
     assertThat(quits.get()).isEqualTo(1);
   }
@@ -190,7 +190,7 @@ final class HomeViewModelTest {
     HomeViewModel home = home(new FakeChooser(LIBRARY));
     List<String> highlighted = new ArrayList<>(List.of(highlighted(home)));
 
-    for (String key : List.of("Down", "Down", "Down", "Up", "Up", "Up")) {
+    for (String key : List.of("Down", "Down", "Down", "Down", "Up", "Up", "Up", "Up")) {
       shell.press(key, false);
       highlighted.add(highlighted(home));
     }
@@ -200,8 +200,10 @@ final class HomeViewModelTest {
         .containsExactly(
             "New session",
             "Demo session",
+            "Settings",
             "Exit",
             "Exit",
+            "Settings",
             "Demo session",
             "New session",
             "New session");
@@ -213,6 +215,7 @@ final class HomeViewModelTest {
     home(chooser);
 
     shell.press("Enter", false);
+    shell.press("Down", false);
     shell.press("Down", false);
     shell.press("Down", false);
     shell.press("Enter", false);
@@ -244,7 +247,8 @@ final class HomeViewModelTest {
             tuple(List.of("1"), "New session"),
             tuple(List.of("2"), "Resume session"),
             tuple(List.of("3"), "Demo session – AI features"),
-            tuple(List.of("4"), "Exit"),
+            tuple(List.of("4"), "Settings"),
+            tuple(List.of("5"), "Exit"),
             tuple(List.of("Up", "Down"), "Move the highlight"),
             tuple(List.of("Enter"), "Run the highlighted choice"));
   }
@@ -314,6 +318,7 @@ final class HomeViewModelTest {
             Map.entry("New session", home.newSessionHighlighted()),
             Map.entry("Resume session", home.resumeHighlighted()),
             Map.entry("Demo session", home.demoHighlighted()),
+            Map.entry("Settings", home.settingsHighlighted()),
             Map.entry("Exit", home.exitHighlighted()))
         .filter(choice -> choice.getValue().get())
         .map(Map.Entry::getKey)

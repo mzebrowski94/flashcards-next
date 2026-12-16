@@ -84,10 +84,18 @@ public final class ShellView {
     help.getStyleClass().add(Styles.FLAT);
     help.setTooltip(tooltip(viewModel.helpText()));
     help.setOnAction(event -> viewModel.openOverlay());
+    Button settings = new Button(null, icon(Material2OutlinedMZ.SETTINGS, "icon-22"));
+    settings.setId("settings");
+    settings.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT);
+    settings.visibleProperty().bind(viewModel.settingsVisible());
+    settings.managedProperty().bind(settings.visibleProperty());
+    settings.setTooltip(tooltip(viewModel.settingsText()));
+    settings.setOnAction(event -> viewModel.openSettings());
     HBox right =
         new HBox(
             10,
             zoomControls(viewModel),
+            settings,
             help,
             divider(),
             modeToggle(viewModel, ColourMode.LIGHT),

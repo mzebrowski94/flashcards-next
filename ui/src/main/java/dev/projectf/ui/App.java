@@ -4,6 +4,7 @@ import static dev.projectf.viewmodel.shell.Screen.HOME;
 import static dev.projectf.viewmodel.shell.Screen.ROUND;
 import static dev.projectf.viewmodel.shell.Screen.ROUND_SUMMARY;
 import static dev.projectf.viewmodel.shell.Screen.SESSION_SETUP;
+import static dev.projectf.viewmodel.shell.Screen.SETTINGS;
 
 import atlantafx.base.theme.NordDark;
 import atlantafx.base.theme.NordLight;
@@ -23,6 +24,7 @@ import dev.projectf.ui.shell.HomeView;
 import dev.projectf.ui.shell.RoundSummaryView;
 import dev.projectf.ui.shell.RoundView;
 import dev.projectf.ui.shell.SessionSetupView;
+import dev.projectf.ui.shell.SettingsView;
 import dev.projectf.ui.shell.ShellView;
 import dev.projectf.viewmodel.shell.AiPanelViewModel;
 import dev.projectf.viewmodel.shell.ColourMode;
@@ -30,6 +32,7 @@ import dev.projectf.viewmodel.shell.HomeViewModel;
 import dev.projectf.viewmodel.shell.RoundSummaryViewModel;
 import dev.projectf.viewmodel.shell.RoundViewModel;
 import dev.projectf.viewmodel.shell.SessionSetupViewModel;
+import dev.projectf.viewmodel.shell.SettingsViewModel;
 import dev.projectf.viewmodel.shell.ShellViewModel;
 import dev.projectf.viewmodel.shell.StateStore;
 import dev.projectf.viewmodel.shell.WindowPlacement;
@@ -39,6 +42,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.Random;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -108,11 +112,21 @@ public final class App extends Application {
     Executor background = Executors.newVirtualThreadPerTaskExecutor();
     Model sessionModel = Model.none();
     String configProblem = "";
+    String unreadProblem = "";
     ModelConfig.Provider missingKey = null;
+    ModelConfig modelConfig;
     try {
-      ModelConfig modelConfig = ConfigBinder.bind(ModelConfig.class, config.load());
-      modelConfig.check();
-      sessionModel = models.of(modelConfig);
+      modelConfig = ConfigBinder.bind(ModelConfig.class, config.load());
+    } catch (ConfigException e) {
+      modelConfig = defaultModelConfig();
+      unreadProblem = Objects.requireNonNullElse(e.getMessage(), e.toString());
+      configProblem = config.path() + ": " + e.getMessage();
+    }
+    try {
+      if (unreadProblem.isEmpty()) {
+        modelConfig.check();
+        sessionModel = models.of(modelConfig);
+      }
     } catch (ConfigException e) {
       configProblem = config.path() + ": " + e.getMessage();
     } catch (MissingKeyException e) {
@@ -143,7 +157,26 @@ public final class App extends Application {
     if (missingKey != null) {
       home.warnMissingKey(missingKey);
     }
+    SettingsViewModel settings =
+        new SettingsViewModel(
+            viewModel,
+            home,
+            ai,
+            saved -> config.write(ConfigBinder.properties(saved)),
+            saved -> {
+              try {
+                return models.of(saved);
+              } catch (MissingKeyException e) {
+                home.warnMissingKey(e.provider());
+                return Model.none();
+              }
+            },
+            modelConfig);
+    if (!unreadProblem.isEmpty()) {
+      settings.warnUnreadFile(config.path(), unreadProblem);
+    }
     viewModel.declareShortcuts(HOME, home.shortcuts());
+    viewModel.declareShortcuts(SETTINGS, settings.shortcuts());
     viewModel.declareShortcuts(SESSION_SETUP, sessionSetup.shortcuts());
     Parent root =
         new ShellView(
@@ -156,7 +189,9 @@ public final class App extends Application {
                     ROUND,
                     new RoundView(round).root(),
                     ROUND_SUMMARY,
-                    new RoundSummaryView(summary).root()))
+                    new RoundSummaryView(summary).root(),
+                    SETTINGS,
+                    new SettingsView(settings).root()))
             .root();
     Rectangle2D screen = Screen.getPrimary().getVisualBounds();
     Scene scene =
@@ -250,7 +285,15 @@ public final class App extends Application {
     return (event.isControlDown() ? "Ctrl+" : "")
         + (event.isShiftDown() ? "Shift+" : "")
         + (event.isAltDown() ? "Alt+" : "")
-        + event.getCode().getName();
+        + (event.getCode() == KeyCode.COMMA ? "," : event.getCode().getName());
+  }
+
+  private static ModelConfig defaultModelConfig() {
+    try {
+      return ConfigBinder.bind(ModelConfig.class, new Properties());
+    } catch (ConfigException e) {
+      throw new IllegalStateException("The bundled Model defaults do not bind", e);
+    }
   }
 
   private static boolean typing(Scene scene) {

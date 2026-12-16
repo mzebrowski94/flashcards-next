@@ -86,6 +86,19 @@ final class AppTest {
   }
 
   @Test
+  void ctrlCommaOpensSettingsWithTheActiveLineAndHidesTheGear(FxRobot robot) {
+    robot.press(KeyCode.CONTROL).type(KeyCode.COMMA).release(KeyCode.CONTROL);
+
+    assertThat(
+            List.of(
+                robot.lookup("#settings-active").query().isVisible(),
+                robot.lookup("#settings-save").query().isVisible(),
+                robot.lookup("#settings").queryButton().isVisible(),
+                robot.lookup("#back").queryButton().isVisible()))
+        .containsExactly(true, true, false, true);
+  }
+
+  @Test
   void aStartWithOllamaAndABlankModelNameShowsTheToastOnHome(FxRobot robot)
       throws IOException, InterruptedException, ExecutionException, TimeoutException {
     Path directory = Files.createDirectories(stateDirectory.resolve("ollama"));
@@ -288,6 +301,8 @@ final class AppTest {
     home.add(highlighted(robot));
     robot.type(KeyCode.DOWN);
     home.add(highlighted(robot));
+    robot.type(KeyCode.DOWN);
+    home.add(highlighted(robot));
 
     assertThat(home)
         .extracting(Highlighted::node, Highlighted::ring)
@@ -295,6 +310,7 @@ final class AppTest {
             tuple("new-session", true),
             tuple("resume", true),
             tuple("demo", true),
+            tuple("settings-row", true),
             tuple("exit", true));
 
     openSessionSetup(robot);

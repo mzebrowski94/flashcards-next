@@ -50,7 +50,8 @@ public final class AiPanelViewModel {
   private static final Language DEFAULT_TARGET = Language.ENGLISH;
 
   private final ShellViewModel shell;
-  private final Model sessionModel;
+  private Model sessionModel;
+  private boolean demo;
   private final Model demoModel;
   private final UiThread uiThread;
   private final Executor background;
@@ -101,7 +102,23 @@ public final class AiPanelViewModel {
   }
 
   void use(boolean demo) {
+    this.demo = demo;
     model.set(demo ? demoModel : sessionModel);
+  }
+
+  void useSessionModel(Model swapped) {
+    sessionModel = swapped;
+    if (!demo) {
+      model.set(swapped);
+    }
+  }
+
+  public void openSettings() {
+    shell.openSettings();
+  }
+
+  public ObservableStringValue openSettingsText() {
+    return shell.text("ai.openSettings");
   }
 
   List<Shortcut> shortcuts() {

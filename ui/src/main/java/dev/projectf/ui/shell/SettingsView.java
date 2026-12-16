@@ -1,0 +1,284 @@
+package dev.projectf.ui.shell;
+
+import atlantafx.base.theme.Styles;
+import dev.projectf.viewmodel.shell.ProviderRow;
+import dev.projectf.viewmodel.shell.SettingsViewModel;
+import java.util.List;
+import javafx.beans.binding.Bindings;
+import javafx.beans.value.ObservableBooleanValue;
+import javafx.beans.value.ObservableStringValue;
+import javafx.css.PseudoClass;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import org.jspecify.annotations.Nullable;
+import org.kordamp.ikonli.Ikon;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.kordamp.ikonli.material2.Material2OutlinedAL;
+import org.kordamp.ikonli.material2.Material2OutlinedMZ;
+
+public final class SettingsView {
+
+  private static final double COLUMN_WIDTH = 1100;
+  private static final double LIST_WIDTH = 340;
+  private static final double LIST_MIN_WIDTH = 300;
+  private static final double TIMEOUT_WIDTH = 90;
+  private static final PseudoClass CHOSEN = PseudoClass.getPseudoClass("chosen");
+  private static final PseudoClass SAVED = PseudoClass.getPseudoClass("saved");
+
+  private final VBox root = new VBox();
+
+  public SettingsView(SettingsViewModel viewModel) {
+    Label heading = label(viewModel.heading(), "settings-heading");
+    Label intro = label(viewModel.intro(), "muted");
+    HBox panels = new HBox(20, providerList(viewModel), details(viewModel));
+    VBox column = new VBox(18, heading, intro, active(viewModel), banner(viewModel), panels);
+    column.setMaxWidth(COLUMN_WIDTH);
+    column.setPadding(new Insets(24, 22, 28, 22));
+    StackPane centred = new StackPane(column);
+    centred.setAlignment(Pos.TOP_CENTER);
+    centred.getStyleClass().add("content");
+    ScrollPane scroll = new ScrollPane(centred);
+    scroll.setFitToWidth(true);
+    scroll.getStyleClass().addAll("content", "round-scroll");
+    VBox.setVgrow(scroll, Priority.ALWAYS);
+    root.getChildren().addAll(scroll, footer(viewModel));
+    root.getStyleClass().add("content");
+  }
+
+  public Parent root() {
+    return root;
+  }
+
+  private static Node active(SettingsViewModel viewModel) {
+    FontIcon on = icon(Material2OutlinedAL.CHECK_CIRCLE_OUTLINE, "icon-18", "icon-success");
+    FontIcon off = icon(Material2OutlinedAL.CLOUD_OFF, "icon-18", "icon-muted");
+    shown(on, Bindings.not(viewModel.activeOff()));
+    shown(off, viewModel.activeOff());
+    Label text = label(viewModel.activeText(), "settings-active");
+    text.setId("settings-active");
+    HBox line = new HBox(8, on, off, text);
+    line.setAlignment(Pos.CENTER_LEFT);
+    return line;
+  }
+
+  private static Node banner(SettingsViewModel viewModel) {
+    Label problem = label(viewModel.bannerProblem(), "muted");
+    problem.setWrapText(true);
+    Label text = label(viewModel.bannerText(), "muted");
+    text.setWrapText(true);
+    VBox lines =
+        new VBox(
+            4,
+            label(viewModel.bannerTitle(), "notice-title"),
+            problem,
+            text,
+            label(viewModel.bannerPath(), "caption"));
+    HBox banner =
+        new HBox(12, icon(Material2OutlinedAL.ERROR_OUTLINE, "icon-20", "icon-danger"), lines);
+    banner.setId("settings-banner");
+    banner.getStyleClass().add("notice");
+    shown(banner, viewModel.bannerShown());
+    return banner;
+  }
+
+  private static Node providerList(SettingsViewModel viewModel) {
+    VBox list = new VBox(4, label(viewModel.providersCaption(), "settings-caption"));
+    for (ProviderRow row : viewModel.rows()) {
+      list.getChildren().add(providerRow(row));
+    }
+    list.getStyleClass().add("panel");
+    list.setPrefWidth(LIST_WIDTH);
+    list.setMinWidth(LIST_MIN_WIDTH);
+    list.setMaxHeight(Region.USE_PREF_SIZE);
+    return list;
+  }
+
+  private static Node providerRow(ProviderRow row) {
+    FontIcon icon = icon(providerIcon(row.key()), "icon-22", "icon-accent");
+    StackPane tile = new StackPane(icon);
+    tile.getStyleClass().add("ai-icon-tile");
+    Label captions = new Label();
+    captions.getStyleClass().add("caption");
+    captions.textProperty().bind(row.captions().map(lines -> String.join("\n", lines)));
+    shown(captions, Bindings.isNotEmpty(captions.textProperty()));
+    VBox text = new VBox(2, label(row.name(), "settings-row-name"), captions);
+    Region spacer = new Region();
+    HBox.setHgrow(spacer, Priority.ALWAYS);
+    FontIcon tick = icon(Material2OutlinedAL.CHECK_CIRCLE_OUTLINE, "icon-22", "icon-success");
+    shown(tick, row.inUse());
+    HBox graphic = new HBox(12, tile, text, spacer, tick);
+    graphic.setAlignment(Pos.CENTER_LEFT);
+    Button button = new Button(null, graphic);
+    button.setId("provider-" + row.key());
+    button.getStyleClass().add("provider-row");
+    button.setMaxWidth(Double.MAX_VALUE);
+    graphic.prefWidthProperty().bind(button.widthProperty().subtract(24));
+    PseudoState.bind(button, CHOSEN, row.chosen());
+    button.setOnAction(event -> row.choose().run());
+    return button;
+  }
+
+  private static Node details(SettingsViewModel viewModel) {
+    FontIcon icon = icon(Material2OutlinedAL.BLOCK, "icon-26", "icon-accent");
+    icon.iconCodeProperty().bind(viewModel.detailKey().map(SettingsView::providerIcon));
+    StackPane tile = new StackPane(icon);
+    tile.getStyleClass().add("icon-tile");
+    VBox title =
+        new VBox(
+            2,
+            label(viewModel.detailName(), "mode-title"),
+            label(viewModel.detailDescription(), "muted"));
+    HBox head = new HBox(12, tile, title);
+    head.setAlignment(Pos.CENTER_LEFT);
+
+    Label off = label(viewModel.offText(), "muted");
+    off.setWrapText(true);
+    shown(off, viewModel.offShown());
+
+    TextField address = new TextField();
+    address.setId("settings-address");
+    address.textProperty().bindBidirectional(viewModel.addressProperty());
+    address.promptTextProperty().bind(viewModel.addressPrompt());
+    TextField name = new TextField();
+    name.setId("settings-name");
+    name.textProperty().bindBidirectional(viewModel.nameProperty());
+    name.promptTextProperty().bind(viewModel.namePrompt());
+    TextField timeout = new TextField();
+    timeout.setId("settings-timeout");
+    timeout.setPrefWidth(TIMEOUT_WIDTH);
+    timeout.setMaxWidth(TIMEOUT_WIDTH);
+    timeout.textProperty().bindBidirectional(viewModel.timeoutProperty());
+    HBox timeoutRow = new HBox(8, timeout, label(viewModel.timeoutUnit(), "muted"));
+    timeoutRow.setAlignment(Pos.CENTER_LEFT);
+    VBox fields =
+        new VBox(
+            16,
+            field(
+                viewModel.addressLabel(),
+                address,
+                viewModel.addressCaption(),
+                viewModel.addressRefusal(),
+                address),
+            field(viewModel.nameLabel(), name, null, viewModel.nameRefusal(), name),
+            field(
+                viewModel.timeoutLabel(),
+                timeoutRow,
+                viewModel.timeoutCaption(),
+                viewModel.timeoutRefusal(),
+                timeout));
+    shown(fields, Bindings.not(viewModel.offShown()));
+
+    VBox details = new VBox(16, head, off, fields);
+    details.getStyleClass().add("panel");
+    details.setMaxHeight(Region.USE_PREF_SIZE);
+    HBox.setHgrow(details, Priority.ALWAYS);
+    return details;
+  }
+
+  private static Node field(
+      ObservableStringValue labelText,
+      Node control,
+      @Nullable ObservableStringValue captionText,
+      ObservableStringValue refusalText,
+      Node marked) {
+    VBox field = new VBox(6, label(labelText, "settings-label"), control);
+    if (captionText != null) {
+      Label caption = label(captionText, "caption");
+      caption.setWrapText(true);
+      field.getChildren().add(caption);
+    }
+    Label refusal = label(refusalText, "settings-refusal");
+    ObservableBooleanValue refused = Bindings.isNotEmpty(refusalText);
+    shown(refusal, refused);
+    PseudoState.bind(marked, Styles.STATE_DANGER, refused);
+    field.getChildren().add(refusal);
+    return field;
+  }
+
+  private static Node footer(SettingsViewModel viewModel) {
+    Label result = label(viewModel.resultText(), "settings-result-text");
+    result.setWrapText(true);
+    HBox resultBox = new HBox(result);
+    resultBox.setId("settings-result");
+    resultBox.getStyleClass().add("settings-result");
+    PseudoState.bind(resultBox, SAVED, viewModel.resultSaved());
+    shown(resultBox, viewModel.resultShown());
+
+    Label saveLabel = label(viewModel.saveText(), "settings-save-label");
+    HBox saveGraphic = new HBox(10, saveLabel, new KeyBadge(viewModel.saveKey()));
+    saveGraphic.setAlignment(Pos.CENTER);
+    Button save = new Button(null, saveGraphic);
+    save.setId("settings-save");
+    save.getStyleClass().addAll(Styles.ACCENT, "settings-save");
+    save.setOnAction(event -> viewModel.save());
+    Region spacer = new Region();
+    HBox.setHgrow(spacer, Priority.ALWAYS);
+    HBox actions = new HBox(spacer, save);
+    actions.setAlignment(Pos.CENTER_RIGHT);
+    shown(actions, Bindings.not(viewModel.leaveQuestionShown()));
+
+    Button keep = new Button();
+    keep.textProperty().bind(viewModel.keepEditingText());
+    keep.setOnAction(event -> viewModel.keepEditing());
+    Button discard = new Button();
+    discard.textProperty().bind(viewModel.discardText());
+    discard.getStyleClass().add(Styles.DANGER);
+    discard.setOnAction(event -> viewModel.discard());
+    Region questionSpacer = new Region();
+    HBox.setHgrow(questionSpacer, Priority.ALWAYS);
+    HBox question =
+        new HBox(
+            10,
+            icon(Material2OutlinedAL.HELP_OUTLINE, "icon-20", "icon-muted"),
+            label(viewModel.leaveQuestion(), "settings-question"),
+            questionSpacer,
+            keep,
+            discard);
+    question.setId("settings-leave");
+    question.setAlignment(Pos.CENTER_LEFT);
+    shown(question, viewModel.leaveQuestionShown());
+
+    VBox footer = new VBox(12, resultBox, actions, question);
+    footer.getStyleClass().add("settings-footer");
+    return footer;
+  }
+
+  private static Ikon providerIcon(String key) {
+    return switch (key) {
+      case "ollama" -> Material2OutlinedAL.COMPUTER;
+      case "anthropic" -> Material2OutlinedAL.CLOUD;
+      case "openai_compatible" -> Material2OutlinedAL.DNS;
+      case "mock" -> Material2OutlinedMZ.SCIENCE;
+      default -> Material2OutlinedAL.BLOCK;
+    };
+  }
+
+  private static void shown(Node node, ObservableBooleanValue visible) {
+    node.visibleProperty().bind(visible);
+    node.managedProperty().bind(node.visibleProperty());
+  }
+
+  private static FontIcon icon(Ikon ikon, String... styleClasses) {
+    FontIcon icon = new FontIcon(ikon);
+    icon.getStyleClass().addAll(List.of(styleClasses));
+    return icon;
+  }
+
+  private static Label label(ObservableStringValue text, String styleClass) {
+    Label label = new Label();
+    label.getStyleClass().add(styleClass);
+    label.textProperty().bind(text);
+    return label;
+  }
+}

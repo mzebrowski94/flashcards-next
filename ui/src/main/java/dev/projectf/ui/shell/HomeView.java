@@ -85,6 +85,11 @@ public final class HomeView {
     demo.setId("demo");
     demo.setOnAction(event -> viewModel.demo());
     HighlightOutline.show(demo, viewModel.demoHighlighted());
+    Button settings =
+        menuRow(Material2OutlinedMZ.SETTINGS, viewModel.settingsText(), viewModel.settingsKey());
+    settings.setId("settings-row");
+    settings.setOnAction(event -> viewModel.settings());
+    HighlightOutline.show(settings, viewModel.settingsHighlighted());
     Button exit =
         menuRow(Material2OutlinedAL.EXIT_TO_APP, viewModel.exitText(), viewModel.exitKey());
     exit.setId("exit");
@@ -98,6 +103,8 @@ public final class HomeView {
             resumeHolder,
             new Separator(),
             demo,
+            new Separator(),
+            settings,
             new Separator(),
             exit);
     menu.getStyleClass().add("panel");
@@ -124,7 +131,13 @@ public final class HomeView {
     dismiss.getStyleClass().addAll(Styles.FLAT, Styles.BUTTON_ICON);
     dismiss.accessibleTextProperty().bind(viewModel.dismissText());
     dismiss.setOnAction(event -> viewModel.dismissModelConfigWarning());
-    HBox toast = new HBox(12, icon, lines, dismiss);
+    Button settings = new Button();
+    settings.setId("model-config-settings");
+    settings.textProperty().bind(viewModel.settingsText());
+    settings.getStyleClass().addAll(Styles.FLAT, Styles.ACCENT);
+    settings.setOnAction(event -> viewModel.settings());
+    HBox toast = new HBox(12, icon, lines, settings, dismiss);
+    toast.setAlignment(Pos.CENTER_LEFT);
     toast.setId("model-config-toast");
     toast.getStyleClass().addAll("notice", "toast");
     toast.setMaxSize(TOAST_WIDTH, Region.USE_PREF_SIZE);

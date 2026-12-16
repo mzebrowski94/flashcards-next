@@ -123,7 +123,11 @@ final class ShellViewModelTest {
     assertThat(hints.getValue())
         .extracting(ShortcutHint::label)
         .containsExactly(
-            "Keyboard shortcuts", "Switch the language", "Switch light or dark mode", "Quit");
+            "Keyboard shortcuts",
+            "Switch the language",
+            "Switch light or dark mode",
+            "Open Settings",
+            "Quit");
 
     viewModel.open(Screen.SESSION_SETUP);
 
@@ -133,6 +137,7 @@ final class ShellViewModelTest {
             tuple(List.of("F1", "?"), "Keyboard shortcuts"),
             tuple(List.of("Ctrl+L"), "Switch the language"),
             tuple(List.of("Ctrl+D"), "Switch light or dark mode"),
+            tuple(List.of("Ctrl+,"), "Open Settings"),
             tuple(List.of("Ctrl+Q"), "Quit"),
             tuple(List.of("Esc"), "Back"));
 
@@ -144,6 +149,7 @@ final class ShellViewModelTest {
             "Skróty klawiszowe",
             "Przełącz język",
             "Przełącz tryb jasny lub ciemny",
+            "Otwórz ustawienia",
             "Zakończ",
             "Wstecz");
   }

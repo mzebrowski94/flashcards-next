@@ -1,10 +1,12 @@
 package dev.projectf.core.model;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.projectf.core.config.ConfigException;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 final class ModelConfigTest {
@@ -47,6 +49,17 @@ final class ModelConfigTest {
               config(ModelConfig.Provider.ANTHROPIC, "", "claude-sonnet-5-5").check();
             })
         .doesNotThrowAnyException();
+  }
+
+  @Test
+  void everyRefusedFieldIsNamedInFieldOrderAndOffRefusesNone() {
+    assertThat(
+            List.of(
+                config(ModelConfig.Provider.OPENAI_COMPATIBLE, "", " "),
+                config(ModelConfig.Provider.OLLAMA, "", ""),
+                config(ModelConfig.Provider.NONE, "", "")))
+        .extracting(ModelConfig::refusedKeys)
+        .containsExactly(List.of("model.endpoint", "model.name"), List.of("model.name"), List.of());
   }
 
   @Test

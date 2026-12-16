@@ -20,11 +20,13 @@ public final class HomeViewModel {
   private static final String NEW_SESSION_KEY = "1";
   private static final String RESUME_KEY = "2";
   private static final String DEMO_KEY = "3";
-  private static final String EXIT_KEY = "4";
+  private static final String SETTINGS_KEY = "4";
+  private static final String EXIT_KEY = "5";
   private static final int NEW_SESSION = 0;
   private static final int RESUME = 1;
   private static final int DEMO = 2;
-  private static final int EXIT = 3;
+  private static final int SETTINGS = 3;
+  private static final int EXIT = 4;
 
   private final ShellViewModel shell;
   private final SessionSetupViewModel sessionSetup;
@@ -53,6 +55,7 @@ public final class HomeViewModel {
                 new Highlight.Choice(this::newSession),
                 new Highlight.Choice(this::resume, () -> resumable() != null),
                 new Highlight.Choice(this::demo),
+                new Highlight.Choice(this::settings),
                 new Highlight.Choice(this::exit)));
     shell
         .screenProperty()
@@ -68,6 +71,7 @@ public final class HomeViewModel {
         new Shortcut(List.of(NEW_SESSION_KEY), "home.newSession", this::newSession),
         new Shortcut(List.of(RESUME_KEY), "home.resume", this::resume),
         new Shortcut(List.of(DEMO_KEY), "home.demo", this::demo),
+        new Shortcut(List.of(SETTINGS_KEY), "home.settings", this::settings),
         new Shortcut(List.of(EXIT_KEY), "home.exit", this::exit),
         highlight.arrows("Up", "Down"),
         new Shortcut(List.of("Enter"), "highlight.run", highlight::run));
@@ -88,6 +92,10 @@ public final class HomeViewModel {
 
   public void demo() {
     sessionSetup.openDemo(demoLibrary.copy());
+  }
+
+  public void settings() {
+    shell.openSettings();
   }
 
   public void exit() {
@@ -161,6 +169,10 @@ public final class HomeViewModel {
     return highlight.on(DEMO);
   }
 
+  public ObservableBooleanValue settingsHighlighted() {
+    return highlight.on(SETTINGS);
+  }
+
   public ObservableBooleanValue exitHighlighted() {
     return highlight.on(EXIT);
   }
@@ -210,6 +222,10 @@ public final class HomeViewModel {
     return shell.text("home.demo");
   }
 
+  public ObservableStringValue settingsText() {
+    return shell.text("home.settings");
+  }
+
   public ObservableStringValue exitText() {
     return shell.text("home.exit");
   }
@@ -224,6 +240,10 @@ public final class HomeViewModel {
 
   public String demoKey() {
     return DEMO_KEY;
+  }
+
+  public String settingsKey() {
+    return SETTINGS_KEY;
   }
 
   public String exitKey() {

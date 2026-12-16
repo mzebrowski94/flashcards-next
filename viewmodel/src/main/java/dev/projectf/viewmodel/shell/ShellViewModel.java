@@ -32,6 +32,7 @@ public final class ShellViewModel {
   private static final int MAX_ZOOM = 200;
   private static final int ZOOM_STEP = 10;
   private static final int DEFAULT_ZOOM = 100;
+  private static final String SETTINGS_KEY = "Ctrl+,";
   private static final StateStore NOTHING_STORED =
       new StateStore() {
         @Override
@@ -85,6 +86,7 @@ public final class ShellViewModel {
             overlayShortcut,
             new Shortcut(List.of("Ctrl+L"), "shortcut.toggleLanguage", this::toggleLanguage),
             new Shortcut(List.of("Ctrl+D"), "shortcut.toggleColourMode", this::toggleColourMode),
+            new Shortcut(List.of(SETTINGS_KEY), "shortcut.settings", this::openSettings),
             new Shortcut(List.of("Ctrl+Q"), "shortcut.quit", this::quit));
   }
 
@@ -114,6 +116,18 @@ public final class ShellViewModel {
         language,
         screen,
         titleKeys);
+  }
+
+  public ObservableBooleanValue settingsVisible() {
+    return screen.isNotEqualTo(Screen.SETTINGS);
+  }
+
+  public ObservableStringValue settingsText() {
+    return Bindings.createStringBinding(() -> format("shell.settings", SETTINGS_KEY), language);
+  }
+
+  public void openSettings() {
+    open(Screen.SETTINGS);
   }
 
   public ObservableStringValue backText() {

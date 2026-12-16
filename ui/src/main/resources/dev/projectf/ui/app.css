@@ -382,6 +382,8 @@
 .ikonli-font-icon.icon-20 { -fx-icon-size: 20px; }
 .ikonli-font-icon.icon-muted { -fx-icon-color: -color-fg-muted; }
 .ikonli-font-icon.icon-danger { -fx-icon-color: -color-danger-fg; }
+.ikonli-font-icon.icon-success { -fx-icon-color: -color-success-fg; }
+.ikonli-font-icon.icon-warning { -fx-icon-color: -color-warning-fg; }
 
 .ai-panel {
   -fx-background-color: -color-bg-default;
@@ -527,3 +529,36 @@
 .chat-error { -fx-text-fill: -color-danger-fg; }
 .button.ai-send { -fx-background-radius: 10; -fx-padding: 6 12; }
 .text-field.ai-field { -fx-font-size: 15px; -fx-padding: 6 10; }
+
+.settings-heading { -fx-font-size: 26px; -fx-font-weight: bold; }
+.settings-active { -fx-font-size: 14px; }
+.settings-caption { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -color-fg-muted; }
+.settings-row-name { -fx-font-size: 16px; -fx-font-weight: 600; }
+.settings-label { -fx-font-size: 15px; -fx-font-weight: 600; }
+.settings-refusal { -fx-font-size: 13px; -fx-text-fill: -color-danger-fg; }
+.button.provider-row {
+  -fx-background-color: transparent;
+  -fx-background-radius: 12;
+  -fx-padding: 10 12;
+  -fx-border-color: transparent;
+}
+.button.provider-row:hover { -fx-background-color: -color-bg-subtle; }
+.button.provider-row:chosen { -fx-background-color: -color-accent-subtle; }
+.settings-footer {
+  -fx-padding: 12 22 16 22;
+  -fx-border-color: -color-border-default transparent transparent transparent;
+}
+.settings-result {
+  -fx-background-color: -color-danger-subtle;
+  -fx-border-color: -color-danger-emphasis;
+  -fx-background-radius: 12;
+  -fx-border-radius: 12;
+  -fx-padding: 10 14;
+}
+.settings-result:saved {
+  -fx-background-color: -color-success-subtle;
+  -fx-border-color: -color-success-emphasis;
+}
+.button.settings-save { -fx-background-radius: 12; -fx-padding: 10 16; }
+.settings-save-label { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -color-fg-emphasis; }
+.settings-question { -fx-font-size: 15px; -fx-font-weight: 600; }

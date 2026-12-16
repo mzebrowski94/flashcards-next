@@ -2,21 +2,38 @@ package dev.projectf.core.model;
 
 import dev.projectf.core.config.ConfigException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 public record ModelConfig(Provider provider, String endpoint, String name, Duration timeout) {
+
+  public static final String ENDPOINT_KEY = "model.endpoint";
+  public static final String NAME_KEY = "model.name";
 
   public String address() {
     return endpoint.isBlank() ? provider.defaultEndpoint() : endpoint;
   }
 
-  public void check() throws ConfigException {
+  public List<String> refusedKeys() {
     if (provider == Provider.NONE || provider == Provider.MOCK) {
-      return;
+      return List.of();
     }
+    List<String> refused = new ArrayList<>();
     if (address().isEmpty()) {
-      throw new ConfigException("model.endpoint is blank and the Provider has no default address");
+      refused.add(ENDPOINT_KEY);
     }
     if (name.isBlank()) {
+      refused.add(NAME_KEY);
+    }
+    return List.copyOf(refused);
+  }
+
+  public void check() throws ConfigException {
+    List<String> refused = refusedKeys();
+    if (refused.contains(ENDPOINT_KEY)) {
+      throw new ConfigException("model.endpoint is blank and the Provider has no default address");
+    }
+    if (refused.contains(NAME_KEY)) {
       throw new ConfigException("model.name is blank; the Provider needs the name of a Model");
     }
   }
