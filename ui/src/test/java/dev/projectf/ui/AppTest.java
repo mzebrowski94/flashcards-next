@@ -369,6 +369,21 @@ final class AppTest {
   }
 
   @Test
+  void clickingPressToShowTheAnswerRevealsTheAnswer(FxRobot robot) throws TimeoutException {
+    openSessionSetup(robot);
+    robot.press(KeyCode.CONTROL).type(KeyCode.A).release(KeyCode.CONTROL);
+    robot.type(KeyCode.ENTER);
+    Node answer = robot.lookup("#round-answer").query();
+    Node hint = robot.lookup("#round-answer-hint").query();
+    boolean hiddenBefore = !answer.isVisible();
+
+    robot.clickOn(hint);
+
+    assertThat(List.of(hiddenBefore, answer.isVisible(), hint.isVisible()))
+        .containsExactly(true, true, false);
+  }
+
+  @Test
   void oneFocusesTheChatFieldWhereDigitsTypeAndEscLeavesItBeforeEndingTheRound(FxRobot robot)
       throws TimeoutException {
     robot.type(KeyCode.DIGIT3);

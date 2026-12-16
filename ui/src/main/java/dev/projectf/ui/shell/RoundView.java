@@ -19,6 +19,7 @@ import javafx.beans.value.ObservableStringValue;
 import javafx.event.Event;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
@@ -156,8 +157,11 @@ public final class RoundView {
     HBox hint =
         new HBox(
             10, new KeyBadge(viewModel.nextKey()), label(viewModel.answerHint(), "answer-hint"));
+    hint.setId("round-answer-hint");
     hint.setAlignment(Pos.CENTER);
     hint.setPadding(new Insets(30));
+    hint.setCursor(Cursor.HAND);
+    hint.setOnMouseClicked(event -> viewModel.next());
     hint.visibleProperty().bind(answer.visibleProperty().not());
     hint.managedProperty().bind(hint.visibleProperty());
     StackPane body = new StackPane(answer, hint);
