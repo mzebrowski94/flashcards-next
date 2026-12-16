@@ -35,6 +35,7 @@ Every architectural decision for the real Model backend is made: the library, th
 - [OS credential store from Java](issues/03-os-credential-store.md): known libraries unmaintained, alternatives young; recommends our own FFM adapter, Windows first, environment variable fallback; needs `--enable-native-access`.
 - [Library and adapter shape](issues/05-library-and-adapter-shape.md): LangChain4j 1.25 (`-open-ai`, `-anthropic`, low-level `ChatModel`) over our own HTTP code; one `Model` implementation over a per-Provider `ChatModel` factory, Ollama through `OpenAiChatModel`; it alone may catch `RuntimeException`; ADR 0002.
 - [Model module and its fence](issues/04-model-module-and-fence.md): module `model`, one package `dev.projectf.model`, `Models.of(ModelConfig)` moves there, only `App` reaches it, ViewModels get a `Function<ModelConfig, Model>`; `AiPanelViewModel` swaps its session Model and running requests finish on the old one; ADR 0003.
+- [Model connection configuration](issues/06-model-connection-configuration.md): `openai-compatible` binds to `OPENAI_COMPATIBLE`; default addresses on `Provider` in `core`, no default Model name; a blank name (or OpenAI-compatible address) is a configuration problem; `model.timeout=120s`; Settings rewrites the `model.*` lines in place and atomically through the binder's inverse, then swaps the Model; a failed write swaps nothing; ADR 0001 amended.
 
 ## Not yet specified
 
