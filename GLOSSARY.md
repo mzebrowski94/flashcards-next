@@ -67,6 +67,9 @@ _Avoid_: model config, AI settings, endpoint.
 **API key**: the secret a cloud Provider requires to answer the app's calls; kept by the system or in an environment variable, never in the configuration file.
 _Avoid_: token, password, secret.
 
+**Settings**: the screen where the user sets the Model connection; Save writes it and swaps the Model without a restart.
+_Avoid_: preferences, options, configuration screen.
+
 **Follow-up**: a question the user asks the Model about a Card, together with the Model's reply.
 _Avoid_: question, chat message, prompt.
 

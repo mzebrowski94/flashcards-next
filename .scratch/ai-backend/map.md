@@ -24,7 +24,7 @@ Every architectural decision for the real Model backend is made: the library, th
   - Tests: adapters run against a fake HTTP server on the JDK's `com.sun.net.httpserver` with recorded replies, so `verify` stays offline; a manual smoke test against a live Ollama and Claude stays out of `verify`.
   - A cloud Provider (Anthropic, OpenAI-compatible) gets one line on the Settings screen saying the Card's text leaves the machine; no separate consent.
   - Voice answer: with a real Provider, `5` or its button shows a toast saying the feature is not implemented yet. The Demo session (and `mock`) keep the simulated flow.
-- **Product language.** `GLOSSARY.md` has **Provider** and **Model connection** (2026-12-13), and **API key** (2026-12-16).
+- **Product language.** `GLOSSARY.md` has **Provider** and **Model connection** (2026-12-13), **API key** and **Settings** (2026-12-16).
 
 ## Decisions so far
 
@@ -40,12 +40,12 @@ Every architectural decision for the real Model backend is made: the library, th
 - [Failures, timeouts and cancel](issues/08-failures-timeouts-and-cancel.md): the line says which AI action failed, the cause on a new line; four causes translated (not reachable, key rejected, no such Model, timeout) through an optional reason on `ModelException`, the real cause otherwise; Settings maps alike; `maxRetries(0)`; a cut reply ends in `…`; `model.timeout` bounds the wait for headers; `cancel(true)` stops the call in 2 ms (spike) through a Checkstyle exemption for `Interruption`.
 - [Live Models to try against](issues/09-live-models-to-try-against.md): `qwen3.5:9b` on Ollama 0.40.22 (RTX 5070 Ti, 16 GB); Ollama's `/v1` stands in for OpenAI-compatible; thinking is on by default over `/v1` and `reasoning_effort: "none"` turns it off; no Anthropic key yet, Claude moves to [Prompts against Claude](issues/12-prompts-against-claude.md).
 - [Prompts per AI action](issues/10-prompts-per-ai-action.md): two `PromptTemplate` files per AI action in [assets/prompts](assets/prompts/); the Card in tags, Deck and Category kept; Follow-ups as chat turns, replying in the question's language; no LaTeX; limits 512 / 256 / 1,024 / 4,096 tokens (Condense, Mnemonic, Follow-up, Translate); Ollama always sends `reasoning_effort: "none"`; `qwen3.5:9b` is weak at Polish, `gemma4` 26B much better.
+- [Settings screen](issues/11-settings-screen.md): layout "Providers and details" (Provider list with key states, details beside it); reached from Home `4`, a top-bar gear, `Ctrl+,`, Home's toast and the disconnected AI panel; Save stays with a green line; leaving with changes asks; Test connection lists the Models, no tokens; `mock` not listed.
 
 ## Not yet specified
 
-- The implementation tickets themselves: how the adapters, the `model` module, the configuration write and reload, the key storage, the Settings screen and the Voice answer toast slice into `ready-for-agent` tickets, once the decisions behind each are closed. The step that creates the `model` module edits the root `pom.xml` and `CLAUDE.md`, which AFK cannot write; the switch to `cancel(true)` needs the human's exemption in `config/checkstyle.xml` first.
 - Streaming replies token by token: what it costs in the chosen library and whether the port and the AI panel should take it.
-- Whether Home or the AI panel shows which Provider and Model are active, and how the Settings screen is reached (Home, the AI panel's gear, a Shortcut).
+- Whether Home or the AI panel shows which Provider and Model are active (Settings shows it, since [Settings screen](issues/11-settings-screen.md)).
 - Whether a long Condensed answer, Translation or the AI panel needs a size limit once real replies are longer than the mock's (carried over from [AI UI skeleton](../ai-ui-skeleton/map.md)).
 - Diagnostics: whether failed calls are logged anywhere the user or a developer can read.
 
