@@ -8,6 +8,7 @@ import dev.projectf.core.library.Card;
 import dev.projectf.core.library.CardFormat;
 import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.library.LibraryScanner;
+import dev.projectf.core.model.CredentialStore;
 import dev.projectf.core.model.FollowUp;
 import dev.projectf.core.model.Model;
 import dev.projectf.core.model.ModelConfig;
@@ -16,12 +17,16 @@ import dev.projectf.core.model.Recording;
 import dev.projectf.core.model.VoiceEvaluation;
 import dev.projectf.core.round.Mode;
 import dev.projectf.core.round.Round;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.function.Function;
@@ -36,6 +41,10 @@ final class SettingsViewModelTest {
       new ModelConfig(ModelConfig.Provider.NONE, "", "", Duration.ofMinutes(2));
   private static final ModelConfig OLLAMA =
       new ModelConfig(ModelConfig.Provider.OLLAMA, "", "qwen3.5:9b", Duration.ofMinutes(2));
+  private static final ModelConfig ANTHROPIC =
+      new ModelConfig(
+          ModelConfig.Provider.ANTHROPIC, "", "claude-sonnet-5-5", Duration.ofMinutes(2));
+  private static final String ANTHROPIC_VARIABLE = "FLASHCARDS_ANTHROPIC_API_KEY";
 
   private final ShellViewModel shell =
       new ShellViewModel(Locale.ENGLISH, () -> ColourMode.LIGHT, () -> {});
@@ -67,6 +76,223 @@ final class SettingsViewModelTest {
           DemoLibrary.bundled());
   private final List<ModelConfig> written = new ArrayList<>();
   private @Nullable ConfigException writeFailure;
+  private final List<String> events = new ArrayList<>();
+  private final Map<String, String> environment = new HashMap<>();
+  private final Keys keys = new Keys(events);
+
+  @Test
+  void theListAndTheKeyFieldShowEachKeyStateAndTheCloudLine() {
+    keys.keys.put(ModelConfig.Provider.ANTHROPIC, "sk-ant-api03-secret-ab12");
+    environment.put("FLASHCARDS_OPENAI_COMPATIBLE_API_KEY", "lm-studio");
+    SettingsViewModel withKeys = settings(OLLAMA);
+    List<List<String>> listWithKeys = captions(withKeys);
+    List<KeyField> fields = new ArrayList<>();
+    for (ModelConfig.Provider shown :
+        List.of(
+            ModelConfig.Provider.OLLAMA,
+            ModelConfig.Provider.ANTHROPIC,
+            ModelConfig.Provider.OPENAI_COMPATIBLE)) {
+      withKeys.choose(shown);
+      fields.add(keyField(withKeys));
+    }
+    keys.keys.clear();
+    environment.clear();
+    SettingsViewModel noKeys = settings(OLLAMA);
+    noKeys.choose(ModelConfig.Provider.ANTHROPIC);
+    fields.add(keyField(noKeys));
+    noKeys.choose(ModelConfig.Provider.OPENAI_COMPATIBLE);
+    fields.add(keyField(noKeys));
+
+    assertThat(List.of(listWithKeys, captions(noKeys)))
+        .extracting(lines -> lines.get(2), lines -> lines.get(3))
+        .containsExactly(
+            tuple(List.of("Key stored (…ab12)"), List.of("Key from the environment")),
+            tuple(List.of("No key yet"), List.of("No key (optional)")));
+    assertThat(fields)
+        .extracting(
+            KeyField::shown,
+            KeyField::stored,
+            KeyField::fieldShown,
+            KeyField::prompt,
+            KeyField::caption,
+            KeyField::cloud)
+        .containsExactly(
+            tuple(false, "", false, "", "", ""),
+            tuple(
+                true,
+                "Key stored (…ab12)",
+                false,
+                "",
+                "Kept in Windows Credential Manager, never in config.properties.",
+                "The Card's question and answer are sent to Anthropic."),
+            tuple(
+                true,
+                "",
+                true,
+                "Paste a key to store it here",
+                "Using FLASHCARDS_OPENAI_COMPATIBLE_API_KEY from the environment."
+                    + " A key stored here wins over it.",
+                "The Card's question and answer are sent to the server at this address."),
+            tuple(
+                true,
+                "",
+                true,
+                "Paste the API key",
+                "Saved to Windows Credential Manager on Save, never to config.properties.",
+                "The Card's question and answer are sent to Anthropic."),
+            tuple(
+                true,
+                "",
+                true,
+                "Paste the API key",
+                "Saved to Windows Credential Manager on Save, never to config.properties."
+                    + " Optional: LM Studio and llama.cpp need none.",
+                "The Card's question and answer are sent to the server at this address."));
+  }
+
+  @Test
+  void aSystemWithNoCredentialStoreDisablesTheFieldAndNamesTheVariable() {
+    keys.available = false;
+    SettingsViewModel settings = settings(OFF);
+    settings.choose(ModelConfig.Provider.ANTHROPIC);
+    settings.nameProperty().set("claude-sonnet-5-5");
+    settings.save();
+    KeyField none = keyField(settings);
+    environment.put(ANTHROPIC_VARIABLE, "sk-ant-from-env");
+    SettingsViewModel fromVariable = settings(OFF);
+    fromVariable.choose(ModelConfig.Provider.ANTHROPIC);
+
+    assertThat(List.of(none, keyField(fromVariable)))
+        .extracting(KeyField::enabled, KeyField::prompt, KeyField::caption, KeyField::refusal)
+        .containsExactly(
+            tuple(
+                false,
+                "No credential store on this system",
+                "This system has no credential store. Set FLASHCARDS_ANTHROPIC_API_KEY and start"
+                    + " the app again.",
+                "Enter an API key, or set FLASHCARDS_ANTHROPIC_API_KEY."),
+            tuple(
+                false,
+                "No credential store on this system",
+                "Using FLASHCARDS_ANTHROPIC_API_KEY from the environment."
+                    + " A key stored here wins over it.",
+                ""));
+    assertThat(written).isEmpty();
+  }
+
+  @Test
+  void anthropicWithoutAKeyIsRefusedAndOpenAiCompatibleSavesWithout() {
+    SettingsViewModel settings = settings(OFF);
+    settings.choose(ModelConfig.Provider.ANTHROPIC);
+    settings.nameProperty().set("claude-sonnet-5-5");
+    settings.save();
+    List<String> anthropic = List.of(settings.keyRefusal().get(), settings.resultText().get());
+    settings.choose(ModelConfig.Provider.OPENAI_COMPATIBLE);
+    settings.addressProperty().set("http://localhost:1234/v1");
+    settings.nameProperty().set("gemma");
+    settings.save();
+
+    assertThat(anthropic)
+        .containsExactly(
+            "Enter an API key, or set FLASHCARDS_ANTHROPIC_API_KEY.",
+            "Nothing saved: fix the marked fields.");
+    assertThat(List.of(settings.keyRefusal().get(), settings.resultText().get()))
+        .containsExactly("", "Saved. AI actions now use gemma on OpenAI-compatible.");
+    assertThat(events).containsExactly("file OPENAI_COMPATIBLE", "swap gemma");
+  }
+
+  @Test
+  void saveWritesTheFileThenTheKeyThenSwapsAndAFailedKeyWriteSwapsNothing() {
+    SettingsViewModel settings = settings(OFF);
+    startSession();
+    shell.openSettings();
+    settings.choose(ModelConfig.Provider.ANTHROPIC);
+    settings.nameProperty().set("claude-sonnet-5-5");
+    settings.keyProperty().set(" sk-ant-api03-typed-wxyz ");
+    keys.failure = new IOException("Access is denied");
+    settings.save();
+    List<String> failed = List.copyOf(events);
+    String failedText = settings.resultText().get();
+    boolean connectedAfterFailure = ai.connected().get();
+    keys.failure = null;
+    settings.save();
+
+    assertThat(failed).containsExactly("file ANTHROPIC");
+    assertThat(List.of(failedText, String.valueOf(connectedAfterFailure)))
+        .containsExactly(
+            "The key was not stored: Access is denied. The Model in use did not change.", "false");
+    assertThat(events)
+        .containsExactly(
+            "file ANTHROPIC", "file ANTHROPIC", "key ANTHROPIC", "swap claude-sonnet-5-5");
+    assertThat(
+            List.of(
+                settings.resultText().get(),
+                keyField(settings).stored(),
+                settings.keyProperty().get(),
+                String.valueOf(ai.connected().get())))
+        .containsExactly(
+            "Saved. AI actions now use claude-sonnet-5-5 on Anthropic.",
+            "Key stored (…wxyz)",
+            "",
+            "true");
+  }
+
+  @Test
+  void replaceTypesANewKeyThatCountsAsAChangeAndKeepTheStoredKeyGoesBack() {
+    keys.keys.put(ModelConfig.Provider.ANTHROPIC, "sk-ant-api03-secret-ab12");
+    SettingsViewModel settings = settings(ANTHROPIC);
+    shell.openSettings();
+    settings.replaceKey();
+    KeyField replacing = keyField(settings);
+    settings.keyProperty().set("sk-ant-api03-other-wxyz");
+    settings.leave();
+    boolean asked = settings.leaveQuestionShown().get();
+    settings.keepEditing();
+    settings.keepStoredKey();
+    KeyField kept = keyField(settings);
+    settings.replaceKey();
+    settings.keyProperty().set("sk-ant-api03-other-wxyz");
+    settings.choose(ModelConfig.Provider.OPENAI_COMPATIBLE);
+    String afterSwitch = settings.keyProperty().get();
+
+    assertThat(List.of(replacing, kept))
+        .extracting(KeyField::stored, KeyField::fieldShown, KeyField::keepShown, KeyField::typed)
+        .containsExactly(tuple("", true, true, ""), tuple("Key stored (…ab12)", false, false, ""));
+    assertThat(List.of(String.valueOf(asked), afterSwitch)).containsExactly("true", "");
+    assertThat(keys.keys).containsEntry(ModelConfig.Provider.ANTHROPIC, "sk-ant-api03-secret-ab12");
+  }
+
+  @Test
+  void deleteRemovesTheStoredKeyAtOnceAndFallsBackToTheVariable() {
+    keys.keys.put(ModelConfig.Provider.ANTHROPIC, "sk-ant-api03-secret-ab12");
+    environment.put(ANTHROPIC_VARIABLE, "sk-ant-from-env");
+    SettingsViewModel settings = settings(ANTHROPIC);
+    settings.deleteKey();
+    KeyField fromVariable = keyField(settings);
+    List<String> listFromVariable = captions(settings).get(2);
+    environment.clear();
+    shell.openSettings();
+
+    assertThat(List.of(fromVariable, keyField(settings)))
+        .extracting(KeyField::stored, KeyField::fieldShown, KeyField::prompt, KeyField::caption)
+        .containsExactly(
+            tuple(
+                "",
+                true,
+                "Paste a key to store it here",
+                "Using FLASHCARDS_ANTHROPIC_API_KEY from the environment."
+                    + " A key stored here wins over it."),
+            tuple(
+                "",
+                true,
+                "Paste the API key",
+                "Saved to Windows Credential Manager on Save, never to config.properties."));
+    assertThat(listFromVariable)
+        .containsExactly("In use · claude-sonnet-5-5", "Key from the environment");
+    assertThat(List.of(events, captions(settings).get(2)))
+        .containsExactly(
+            List.of("delete ANTHROPIC"), List.of("In use · claude-sonnet-5-5", "No key yet"));
+  }
 
   @Test
   void fiveWaysLeadToSettingsWhichHidesTheGearAndBackReturnsWhereItCameFrom() {
@@ -138,8 +364,8 @@ final class SettingsViewModelTest {
         .containsExactly(
             tuple("Off", List.of("AI actions are off"), false),
             tuple("Ollama", List.of("In use · qwen3.5:9b", "No key needed"), true),
-            tuple("Anthropic", List.of(), false),
-            tuple("OpenAI-compatible", List.of(), false));
+            tuple("Anthropic", List.of("No key yet"), false),
+            tuple("OpenAI-compatible", List.of("No key (optional)"), false));
     assertThat(settings.activeText().get()).isEqualTo("Now: Ollama · qwen3.5:9b");
   }
 
@@ -276,6 +502,7 @@ final class SettingsViewModelTest {
 
   @Test
   void saveNamesTheNewProviderAndTheOverlayListsLeaveAndSave() {
+    environment.put(ANTHROPIC_VARIABLE, "sk-ant-from-env");
     SettingsViewModel settings = settings(OLLAMA);
     shell.openSettings();
     List<String> labels = new ArrayList<>();
@@ -305,8 +532,14 @@ final class SettingsViewModelTest {
                 throw writeFailure;
               }
               written.add((ModelConfig) config);
+              events.add("file " + ((ModelConfig) config).provider());
             },
-            models,
+            keys,
+            environment::get,
+            config -> {
+              events.add("swap " + config.name());
+              return models.apply(config);
+            },
             saved);
     shell.declareShortcuts(Screen.SETTINGS, settings.shortcuts());
     return settings;
@@ -345,6 +578,75 @@ final class SettingsViewModelTest {
 
   private Leave leave(SettingsViewModel settings) {
     return new Leave(settings.leaveQuestionShown().get(), shell.screenProperty().get());
+  }
+
+  private static List<List<String>> captions(SettingsViewModel settings) {
+    return settings.rows().stream().map(row -> row.captions().get()).toList();
+  }
+
+  private static KeyField keyField(SettingsViewModel settings) {
+    boolean shown = settings.keyShown().get();
+    return new KeyField(
+        shown,
+        shown && settings.storedKeyShown().get() ? settings.storedKeyText().get() : "",
+        settings.keyFieldShown().get(),
+        settings.keyFieldEnabled(),
+        settings.keepStoredKeyShown().get(),
+        settings.keyProperty().get(),
+        settings.keyFieldShown().get() ? settings.keyPrompt().get() : "",
+        shown ? settings.keyCaption().get() : "",
+        settings.keyRefusal().get(),
+        settings.cloudShown().get() ? settings.cloudText().get() : "");
+  }
+
+  private record KeyField(
+      boolean shown,
+      String stored,
+      boolean fieldShown,
+      boolean enabled,
+      boolean keepShown,
+      String typed,
+      String prompt,
+      String caption,
+      String refusal,
+      String cloud) {}
+
+  private static final class Keys implements CredentialStore {
+
+    private final Map<ModelConfig.Provider, String> keys =
+        new EnumMap<>(ModelConfig.Provider.class);
+    private final List<String> events;
+    private boolean available = true;
+    private @Nullable IOException failure;
+
+    Keys(List<String> events) {
+      this.events = events;
+    }
+
+    @Override
+    public boolean available() {
+      return available;
+    }
+
+    @Override
+    public Optional<String> read(ModelConfig.Provider provider) {
+      return Optional.ofNullable(keys.get(provider));
+    }
+
+    @Override
+    public void save(ModelConfig.Provider provider, String key) throws IOException {
+      if (failure != null) {
+        throw failure;
+      }
+      keys.put(provider, key);
+      events.add("key " + provider);
+    }
+
+    @Override
+    public void delete(ModelConfig.Provider provider) {
+      keys.remove(provider);
+      events.add("delete " + provider);
+    }
   }
 
   private record Way(String label, Screen screen, String title, boolean gearShown) {}

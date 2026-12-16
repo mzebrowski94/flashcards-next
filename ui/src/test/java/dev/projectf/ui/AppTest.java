@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.tuple;
 import atlantafx.base.theme.NordDark;
 import atlantafx.base.theme.NordLight;
 import dev.projectf.core.model.FakeCredentialStore;
-import dev.projectf.model.Models;
 import dev.projectf.viewmodel.shell.TreeRowViewModel;
 import java.io.IOException;
 import java.io.Writer;
@@ -70,7 +69,8 @@ final class AppTest {
     new App(
             new StateFile(file),
             new ConfigFile(stateDirectory.resolve("config.properties")),
-            noKeys())
+            new FakeCredentialStore(),
+            name -> null)
         .start(stage);
   }
 
@@ -111,7 +111,8 @@ final class AppTest {
                   new App(
                           new StateFile(directory.resolve("state.properties")),
                           new ConfigFile(config),
-                          noKeys())
+                          new FakeCredentialStore(),
+                          name -> null)
                       .start(started);
                   return started;
                 })
@@ -140,7 +141,8 @@ final class AppTest {
                   new App(
                           new StateFile(directory.resolve("state.properties")),
                           new ConfigFile(config),
-                          noKeys())
+                          new FakeCredentialStore(),
+                          name -> null)
                       .start(started);
                   return started;
                 })
@@ -388,10 +390,6 @@ final class AppTest {
     assertThat(List.of(focused, confirmation.isVisible())).containsExactly(true, true);
     assertThat(typed).isEqualTo("2 3");
     assertThat(leftTheField).containsExactly(false, false);
-  }
-
-  private static Models noKeys() {
-    return new Models(new FakeCredentialStore(), name -> null);
   }
 
   private static List<String> accented(FxRobot robot) {

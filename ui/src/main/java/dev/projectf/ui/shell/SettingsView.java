@@ -14,6 +14,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
@@ -176,7 +177,9 @@ public final class SettingsView {
                 timeoutRow,
                 viewModel.timeoutCaption(),
                 viewModel.timeoutRefusal(),
-                timeout));
+                timeout),
+            keyField(viewModel),
+            cloudLine(viewModel));
     shown(fields, Bindings.not(viewModel.offShown()));
 
     VBox details = new VBox(16, head, off, fields);
@@ -184,6 +187,71 @@ public final class SettingsView {
     details.setMaxHeight(Region.USE_PREF_SIZE);
     HBox.setHgrow(details, Priority.ALWAYS);
     return details;
+  }
+
+  private static Node keyField(SettingsViewModel viewModel) {
+    Label storedText = label(viewModel.storedKeyText(), "settings-stored-key");
+    Button replace = flatButton(viewModel.replaceKeyText(), Material2OutlinedAL.EDIT);
+    replace.setOnAction(event -> viewModel.replaceKey());
+    Button delete = flatButton(viewModel.deleteKeyText(), Material2OutlinedAL.DELETE_OUTLINE);
+    delete.getStyleClass().add(Styles.DANGER);
+    delete.setOnAction(event -> viewModel.deleteKey());
+    Region storedSpacer = new Region();
+    HBox.setHgrow(storedSpacer, Priority.ALWAYS);
+    HBox storedRow =
+        new HBox(
+            8,
+            icon(Material2OutlinedAL.LOCK, "icon-20", "icon-success"),
+            storedText,
+            storedSpacer,
+            replace,
+            delete);
+    storedRow.setId("settings-stored-key");
+    storedRow.setAlignment(Pos.CENTER_LEFT);
+    storedRow.getStyleClass().add("settings-stored-key-row");
+    shown(storedRow, viewModel.storedKeyShown());
+
+    PasswordField key = new PasswordField();
+    key.setId("settings-key");
+    key.textProperty().bindBidirectional(viewModel.keyProperty());
+    key.promptTextProperty().bind(viewModel.keyPrompt());
+    key.setDisable(!viewModel.keyFieldEnabled());
+    HBox.setHgrow(key, Priority.ALWAYS);
+    Button keep = new Button();
+    keep.textProperty().bind(viewModel.keepStoredKeyText());
+    keep.getStyleClass().add(Styles.FLAT);
+    keep.setOnAction(event -> viewModel.keepStoredKey());
+    shown(keep, viewModel.keepStoredKeyShown());
+    HBox fieldRow = new HBox(8, key, keep);
+    fieldRow.setAlignment(Pos.CENTER_LEFT);
+    shown(fieldRow, viewModel.keyFieldShown());
+
+    Node field =
+        field(
+            viewModel.keyLabel(),
+            new VBox(storedRow, fieldRow),
+            viewModel.keyCaption(),
+            viewModel.keyRefusal(),
+            key);
+    shown(field, viewModel.keyShown());
+    return field;
+  }
+
+  private static Node cloudLine(SettingsViewModel viewModel) {
+    Label text = label(viewModel.cloudText(), "muted");
+    text.setWrapText(true);
+    HBox line = new HBox(8, icon(Material2OutlinedMZ.PUBLIC, "icon-18", "icon-muted"), text);
+    line.setId("settings-cloud");
+    line.setAlignment(Pos.CENTER_LEFT);
+    shown(line, viewModel.cloudShown());
+    return line;
+  }
+
+  private static Button flatButton(ObservableStringValue text, Ikon ikon) {
+    Button button = new Button(null, icon(ikon, "icon-18"));
+    button.textProperty().bind(text);
+    button.getStyleClass().add(Styles.FLAT);
+    return button;
   }
 
   private static Node field(

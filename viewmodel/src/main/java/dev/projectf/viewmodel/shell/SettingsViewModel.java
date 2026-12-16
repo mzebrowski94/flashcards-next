@@ -1,13 +1,17 @@
 package dev.projectf.viewmodel.shell;
 
 import dev.projectf.core.config.ConfigException;
+import dev.projectf.core.model.CredentialStore;
 import dev.projectf.core.model.Model;
 import dev.projectf.core.model.ModelConfig;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -31,6 +35,8 @@ public final class SettingsViewModel {
   private static final String LEAVE_KEY = "Esc";
   private static final String SAVE_KEY = "Ctrl+S";
   private static final String TIMEOUT_KEY = "model.timeout";
+  private static final String API_KEY = "apiKey";
+  private static final int SHOWN_KEY_CHARACTERS = 4;
   private static final String OPENAI_COMPATIBLE_EXAMPLE = "http://localhost:1234/v1";
   private static final Pattern WHOLE_SECONDS = Pattern.compile("\\d{1,9}");
 
@@ -38,6 +44,8 @@ public final class SettingsViewModel {
   private final HomeViewModel home;
   private final AiPanelViewModel ai;
   private final ConfigStore store;
+  private final CredentialStore keys;
+  private final Function<String, @Nullable String> environment;
   private final Function<ModelConfig, Model> models;
   private final ObjectProperty<ModelConfig> saved;
   private final ObjectProperty<ModelConfig.Provider> provider =
@@ -45,6 +53,10 @@ public final class SettingsViewModel {
   private final StringProperty address = new SimpleStringProperty("");
   private final StringProperty name = new SimpleStringProperty("");
   private final StringProperty timeout = new SimpleStringProperty("");
+  private final StringProperty key = new SimpleStringProperty("");
+  private final BooleanProperty replacing = new SimpleBooleanProperty();
+  private final ObjectProperty<Map<ModelConfig.Provider, String>> storedEnds =
+      new SimpleObjectProperty<>(Map.of());
   private final ObjectProperty<List<String>> refused = new SimpleObjectProperty<>(List.of());
   private final ObjectProperty<@Nullable Result> result = new SimpleObjectProperty<>();
   private final ObjectProperty<@Nullable Unread> unread = new SimpleObjectProperty<>();
@@ -55,12 +67,16 @@ public final class SettingsViewModel {
       HomeViewModel home,
       AiPanelViewModel ai,
       ConfigStore store,
+      CredentialStore keys,
+      Function<String, @Nullable String> environment,
       Function<ModelConfig, Model> models,
       ModelConfig saved) {
     this.shell = shell;
     this.home = home;
     this.ai = ai;
     this.store = store;
+    this.keys = keys;
+    this.environment = environment;
     this.models = models;
     this.saved = new SimpleObjectProperty<>(saved);
     shell.declareBack(Screen.SETTINGS, this::leave);
@@ -108,7 +124,29 @@ public final class SettingsViewModel {
     provider.set(chosen);
     address.set("");
     name.set("");
+    key.set("");
+    replacing.set(false);
     refused.set(List.of());
+  }
+
+  public void replaceKey() {
+    replacing.set(true);
+  }
+
+  public void keepStoredKey() {
+    replacing.set(false);
+    key.set("");
+  }
+
+  public void deleteKey() {
+    ModelConfig.Provider owner = provider.get();
+    try {
+      keys.delete(owner);
+    } catch (IOException e) {
+      result.set(new Result(false, () -> shell.format("settings.key.deleteFailed", message(e))));
+    }
+    storedEnds.set(readStoredEnds());
+    replacing.set(false);
   }
 
   public void save() {
@@ -123,6 +161,13 @@ public final class SettingsViewModel {
     List<String> refusedNow = new ArrayList<>(config.refusedKeys());
     if (seconds == null) {
       refusedNow.add(TIMEOUT_KEY);
+    }
+    String typed = key.get().strip();
+    boolean storing = takesKey(config.provider()) && keys.available() && !typed.isEmpty();
+    if (config.provider() == ModelConfig.Provider.ANTHROPIC
+        && !storing
+        && keyState(config.provider()) == KeyState.NONE) {
+      refusedNow.add(API_KEY);
     }
     refused.set(List.copyOf(refusedNow));
     if (!refusedNow.isEmpty()) {
@@ -140,6 +185,14 @@ public final class SettingsViewModel {
                       "settings.writeFailed",
                       Objects.requireNonNullElse(e.getMessage(), e.toString()))));
       return;
+    }
+    if (storing) {
+      try {
+        keys.save(config.provider(), typed);
+      } catch (IOException e) {
+        result.set(new Result(false, () -> shell.format("settings.key.writeFailed", message(e))));
+        return;
+      }
     }
     saved.set(config);
     unread.set(null);
@@ -282,6 +335,132 @@ public final class SettingsViewModel {
     return refusal(TIMEOUT_KEY, "settings.timeout.refused");
   }
 
+  public ObservableBooleanValue keyShown() {
+    return Bindings.createBooleanBinding(() -> takesKey(provider.get()), provider);
+  }
+
+  public ObservableStringValue keyLabel() {
+    return shell.text("settings.key");
+  }
+
+  public ObservableBooleanValue storedKeyShown() {
+    return Bindings.createBooleanBinding(
+        () -> keyState(provider.get()) == KeyState.STORED && !replacing.get(),
+        provider,
+        storedEnds,
+        replacing);
+  }
+
+  public ObservableStringValue storedKeyText() {
+    return string(
+        () ->
+            shell.format("settings.key.stored", storedEnds.get().getOrDefault(provider.get(), "")),
+        provider,
+        storedEnds);
+  }
+
+  public ObservableStringValue replaceKeyText() {
+    return shell.text("settings.key.replace");
+  }
+
+  public ObservableStringValue deleteKeyText() {
+    return shell.text("settings.key.delete");
+  }
+
+  public ObservableBooleanValue keepStoredKeyShown() {
+    return Bindings.createBooleanBinding(
+        () -> replacing.get() && keyState(provider.get()) == KeyState.STORED,
+        provider,
+        storedEnds,
+        replacing);
+  }
+
+  public ObservableStringValue keepStoredKeyText() {
+    return shell.text("settings.key.keepStored");
+  }
+
+  public ObservableBooleanValue keyFieldShown() {
+    return Bindings.createBooleanBinding(
+        () ->
+            takesKey(provider.get())
+                && (keyState(provider.get()) != KeyState.STORED || replacing.get()),
+        provider,
+        storedEnds,
+        replacing);
+  }
+
+  public boolean keyFieldEnabled() {
+    return keys.available();
+  }
+
+  public StringProperty keyProperty() {
+    return key;
+  }
+
+  public ObservableStringValue keyPrompt() {
+    return string(
+        () -> {
+          if (!keys.available()) {
+            return shell.format("settings.key.prompt.noStore");
+          }
+          return keyState(provider.get()) == KeyState.ENVIRONMENT
+              ? shell.format("settings.key.prompt.environment")
+              : shell.format("settings.key.prompt");
+        },
+        provider,
+        storedEnds);
+  }
+
+  public ObservableStringValue keyCaption() {
+    return string(
+        () -> {
+          ModelConfig.Provider chosen = provider.get();
+          KeyState state = keyState(chosen);
+          if (state == KeyState.STORED && !replacing.get()) {
+            return shell.format("settings.key.storedCaption");
+          }
+          if (state == KeyState.ENVIRONMENT) {
+            return shell.format("settings.key.caption.environment", chosen.keyVariable());
+          }
+          if (!keys.available()) {
+            return shell.format("settings.key.caption.noStore", chosen.keyVariable());
+          }
+          return chosen == ModelConfig.Provider.OPENAI_COMPATIBLE
+              ? shell.format("settings.key.caption")
+                  + " "
+                  + shell.format("settings.key.caption.optional")
+              : shell.format("settings.key.caption");
+        },
+        provider,
+        storedEnds,
+        replacing);
+  }
+
+  public ObservableStringValue keyRefusal() {
+    return string(
+        () ->
+            refused.get().contains(API_KEY)
+                ? shell.format("settings.key.refused", provider.get().keyVariable())
+                : "",
+        refused,
+        provider);
+  }
+
+  public ObservableBooleanValue cloudShown() {
+    return keyShown();
+  }
+
+  public ObservableStringValue cloudText() {
+    return string(
+        () ->
+            switch (provider.get()) {
+              case ANTHROPIC -> shell.format("settings.cloud.anthropic");
+              case OPENAI_COMPATIBLE -> shell.format("settings.cloud.openAiCompatible");
+              default -> "";
+            },
+        provider);
+  }
+
   public ObservableStringValue saveText() {
     return string(
         () ->
@@ -372,6 +551,9 @@ public final class SettingsViewModel {
     address.set(config.endpoint());
     name.set(config.name());
     timeout.set(String.valueOf(config.timeout().toSeconds()));
+    key.set("");
+    replacing.set(false);
+    storedEnds.set(readStoredEnds());
   }
 
   private boolean changed() {
@@ -379,7 +561,55 @@ public final class SettingsViewModel {
     return provider.get() != file.provider()
         || !address.get().strip().equals(file.endpoint())
         || !name.get().strip().equals(file.name())
-        || !timeout.get().strip().equals(String.valueOf(file.timeout().toSeconds()));
+        || !timeout.get().strip().equals(String.valueOf(file.timeout().toSeconds()))
+        || !key.get().isBlank();
+  }
+
+  private Map<ModelConfig.Provider, String> readStoredEnds() {
+    Map<ModelConfig.Provider, String> ends = new EnumMap<>(ModelConfig.Provider.class);
+    for (ModelConfig.Provider keyed : ModelConfig.Provider.values()) {
+      if (takesKey(keyed)) {
+        keys.read(keyed)
+            .map(String::strip)
+            .filter(stored -> !stored.isEmpty())
+            .ifPresent(stored ->
+                ends.put(
+                    keyed, stored.substring(Math.max(0, stored.length() - SHOWN_KEY_CHARACTERS))));
+      }
+    }
+    return Map.copyOf(ends);
+  }
+
+  private KeyState keyState(ModelConfig.Provider keyed) {
+    if (!takesKey(keyed)) {
+      return KeyState.NOT_NEEDED;
+    }
+    if (storedEnds.get().containsKey(keyed)) {
+      return KeyState.STORED;
+    }
+    String variable = environment.apply(keyed.keyVariable());
+    return variable == null || variable.isBlank() ? KeyState.NONE : KeyState.ENVIRONMENT;
+  }
+
+  private static boolean takesKey(ModelConfig.Provider keyed) {
+    return keyed == ModelConfig.Provider.ANTHROPIC
+        || keyed == ModelConfig.Provider.OPENAI_COMPATIBLE;
+  }
+
+  private String keyLine(ModelConfig.Provider keyed) {
+    return switch (keyState(keyed)) {
+      case NOT_NEEDED -> shell.format("settings.noKeyNeeded");
+      case STORED -> shell.format("settings.key.stored", storedEnds.get().getOrDefault(keyed, ""));
+      case ENVIRONMENT -> shell.format("settings.key.fromEnvironment");
+      case NONE ->
+          keyed == ModelConfig.Provider.ANTHROPIC
+              ? shell.format("settings.key.none")
+              : shell.format("settings.key.noneOptional");
+    };
+  }
+
+  private static String message(Exception e) {
+    return Objects.requireNonNullElse(e.getMessage(), e.toString());
   }
 
   private static @Nullable Duration seconds(String text) {
@@ -432,12 +662,13 @@ public final class SettingsViewModel {
           if (shown == ModelConfig.Provider.NONE && !inUse) {
             lines.add(shell.format("settings.none.description"));
           }
-          if (shown == ModelConfig.Provider.OLLAMA) {
-            lines.add(shell.format("settings.noKeyNeeded"));
+          if (shown != ModelConfig.Provider.NONE) {
+            lines.add(keyLine(shown));
           }
           return List.copyOf(lines);
         },
         saved,
+        storedEnds,
         shell.languageProperty());
   }
 
@@ -459,6 +690,13 @@ public final class SettingsViewModel {
     all[0] = shell.languageProperty();
     System.arraycopy(dependencies, 0, all, 1, dependencies.length);
     return Bindings.createStringBinding(text::get, all);
+  }
+
+  private enum KeyState {
+    NOT_NEEDED,
+    STORED,
+    ENVIRONMENT,
+    NONE
   }
 
   private record Result(boolean saved, Supplier<String> text) {}

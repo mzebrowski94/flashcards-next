@@ -13,6 +13,7 @@ import dev.projectf.core.config.ConfigException;
 import dev.projectf.core.library.CardFormat;
 import dev.projectf.core.library.DemoLibrary;
 import dev.projectf.core.library.LibraryScanner;
+import dev.projectf.core.model.CredentialStore;
 import dev.projectf.core.model.MissingKeyException;
 import dev.projectf.core.model.Model;
 import dev.projectf.core.model.ModelConfig;
@@ -46,6 +47,7 @@ import java.util.Properties;
 import java.util.Random;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyDoubleProperty;
@@ -71,6 +73,8 @@ public final class App extends Application {
 
   private final StateStore store;
   private final ConfigFile config;
+  private final CredentialStore keys;
+  private final Function<String, @Nullable String> environment;
   private final Models models;
   private @Nullable Stage stage;
   private @Nullable ShellViewModel shell;
@@ -89,14 +93,20 @@ public final class App extends Application {
     this(
         new StateFile(stateFile),
         new ConfigFile(stateFile.resolveSibling(ConfigFile.FILE_NAME)),
-        new Models(
-            WindowsCredentialStore.forSystem(System.getProperty("os.name")), System::getenv));
+        WindowsCredentialStore.forSystem(System.getProperty("os.name")),
+        System::getenv);
   }
 
-  App(StateStore store, ConfigFile config, Models models) {
+  App(
+      StateStore store,
+      ConfigFile config,
+      CredentialStore keys,
+      Function<String, @Nullable String> environment) {
     this.store = store;
     this.config = config;
-    this.models = models;
+    this.keys = keys;
+    this.environment = environment;
+    this.models = new Models(keys, environment);
   }
 
   @Override
@@ -163,6 +173,8 @@ public final class App extends Application {
             home,
             ai,
             saved -> config.write(ConfigBinder.properties(saved)),
+            keys,
+            environment,
             saved -> {
               try {
                 return models.of(saved);
