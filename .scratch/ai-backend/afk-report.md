@@ -10,3 +10,12 @@
 | 18-failures-and-cancel | done | 6aa1f9e | 2.40 | 45 |  |
 | 19-anthropic-and-its-api-key | done | 4549ec5 | 2.53 | 58 |  |
 | 20-windows-credential-manager-adapter | blocked | 31bbf0c | 1.04 | 21 | reason in ## Comments |
+
+## 2026-12-16 17:21
+
+| Ticket | Outcome | Commit | Cost (USD) | Turns | Note |
+|---|---|---|---|---|---|
+| 21-writing-the-configuration | done | cbef62e | 1.92 | 39 |  |
+| 22-settings-reach-it-and-save | interrupted | - | 2.56 | 37 | usage limit (You've hit your 5-hour limit · resets 9:30pm (Europe/Warsaw)); resume with a rerun |
+| 23-settings-the-api-key | not started | - | - | - | usage limit; work it with a rerun |
+| 24-settings-model-list-and-test-connection | not started | - | - | - | usage limit; work it with a rerun |
