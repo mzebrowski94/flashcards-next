@@ -17,6 +17,10 @@
     </dependency>
     <dependency>
       <groupId>dev.projectf</groupId>
+      <artifactId>model</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.projectf</groupId>
       <artifactId>viewmodel</artifactId>
     </dependency>
     <dependency>
@@ -46,6 +50,11 @@
     <dependency>
       <groupId>org.commonmark</groupId>
       <artifactId>commonmark</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-nop</artifactId>
+      <scope>runtime</scope>
     </dependency>
     <dependency>
       <groupId>org.testfx</groupId>

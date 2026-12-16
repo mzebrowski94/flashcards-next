@@ -29,6 +29,11 @@
     </dependency>
     <dependency>
       <groupId>dev.projectf</groupId>
+      <artifactId>model</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>dev.projectf</groupId>
       <artifactId>viewmodel</artifactId>
       <scope>test</scope>
     </dependency>

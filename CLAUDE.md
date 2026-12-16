@@ -9,6 +9,7 @@ Product pillars: not defined yet. Ask before a change that depends on product di
 ## Modules
 
 - `core`: domain logic in plain Java, no JavaFX.
+- `model`: the `Model` port's implementations over LangChain4j; only `ui` reaches it.
 - `viewmodel`: ViewModels over `core` ports; `javafx-base` only.
 - `ui`: Views, the UI-thread adapter, the composition root `App`.
 - `architecture`: test-only; every repo-level check.

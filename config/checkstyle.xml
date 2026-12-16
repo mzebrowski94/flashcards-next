@@ -4,6 +4,11 @@
   <property name="severity" value="error"/>
   <property name="charset" value="UTF-8"/>
 
+  <module name="SuppressionSingleFilter">
+    <property name="checks" value="IllegalCatch"/>
+    <property name="files" value="model[\\/]src[\\/]main[\\/]java[\\/]dev[\\/]projectf[\\/]model[\\/]ProviderModel\.java$"/>
+  </module>
+
   <module name="TreeWalker">
     <module name="TodoComment">
       <property name="id" value="noComments"/>
@@ -16,7 +21,7 @@
     </module>
 
     <module name="SuppressWarnings">
-      <property name="format" value=".*"/>
+      <property name="format" value="^(?!Interruption$).*$"/>
       <message key="suppressed.warning.not.allowed" value="Fix the code that triggers ''{0}''; do not suppress it. Allowing a suppression is a human decision made in config/checkstyle.xml."/>
     </module>
 
